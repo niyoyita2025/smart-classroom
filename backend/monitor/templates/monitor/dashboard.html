@@ -13,6 +13,12 @@
 
 {% block content %}
 <div class="dash">
+{% for room in new_rooms %}
+<div class="alert alert-info d-flex align-items-center justify-content-between mb-3" role="status">
+  <span><i class="bi bi-plug-fill me-2"></i><b>New device connected:</b> {{ room.name }} ({{ room.code }}) is now showing on this dashboard.</span>
+  <a class="btn btn-sm btn-primary" href="{% url 'room_overview' room.code %}">Open room</a>
+</div>
+{% endfor %}
 
 <!-- Threshold alert: names the parameter(s) outside their configured range -->
 <div id="alert-banner" class="alert alert-danger d-none mb-3" role="alert">

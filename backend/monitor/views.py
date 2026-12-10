@@ -384,9 +384,13 @@ def maintenance_update(request, pk):
 
 
 def _selected_classroom(request):
+    """The room in the query string, else the room whose device reported most recently."""
     classrooms = list(Classroom.objects.all())
     code = request.GET.get('room')
-    selected = next((c for c in classrooms if c.code == code), classrooms[0] if classrooms else None)
+    most_recent = Classroom.objects.annotate(last=Max('readings__timestamp')).exclude(last=None) \
+        .order_by('-last').first()
+    fallback = most_recent or (classrooms[0] if classrooms else None)
+    selected = next((c for c in classrooms if c.code == code), fallback)
     return classrooms, selected
 
 
@@ -413,6 +417,8 @@ def dashboard(request):
         'sensor_names': SENSOR_NAMES,
         'metrics': ml.load_metrics(),
         'can_simulate': request.user.is_staff,
+        'new_rooms': Classroom.objects.filter(created_at__gte=timezone.now() - timedelta(minutes=30))
+                                       .order_by('-created_at')[:3],
         'scenarios': [(key, s['label']) for key, s in SCENARIOS.items()],
         'nav': 'dashboard',
         'overview': fleet_overview(),

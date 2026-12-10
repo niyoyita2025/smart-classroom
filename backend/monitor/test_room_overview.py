@@ -1,4 +1,6 @@
-from django.test import TestCase
+import json
+
+from django.test import TestCase, override_settings
 
 from .models import Classroom
 from .services import save_reading
@@ -30,3 +32,19 @@ class RoomOverviewTests(TestCase):
         response = self.client.get('/rooms/NYA-EMPTY/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Waiting for the first reading')
+
+
+@override_settings(SENSOR_API_KEY='test-key')
+class NewDeviceRoomTests(TestCase):
+    def post(self, code):
+        payload = {'classroom': code, 'temperature': 23, 'humidity': 50, 'light': 500,
+                   'noise': 45, 'air_quality': 700, 'device_id': 'ARD-NEW-01'}
+        return self.client.post('/api/readings/', json.dumps(payload), content_type='application/json',
+                                HTTP_X_API_KEY='test-key')
+
+    def test_new_device_room_is_selected_and_announced(self):
+        Classroom.objects.create(code='NYA-OLD', name='Old room')
+        self.assertEqual(self.post('NYA-NEW').status_code, 201)
+        response = self.client.get('/')
+        self.assertEqual(response.context['classroom'].code, 'NYA-NEW')
+        self.assertContains(response, 'New device connected:')
