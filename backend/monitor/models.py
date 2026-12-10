@@ -355,6 +355,8 @@ class SystemSettings(models.Model):
                              help_text='Colour theme for every page')
     description = models.TextField(blank=True, default='Live environmental monitoring, AI analysis and alerts for laboratory rooms.',
                                    help_text='Shown on the sign-in page')
+    alarm_audio_name = models.CharField(max_length=120, blank=True, editable=False,
+                                        help_text='File name of the custom alarm sound, if one is uploaded')
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -485,6 +487,13 @@ class AuditLog(models.Model):
         return cls.objects.create(
             user=user if getattr(user, 'is_authenticated', False) else None,
             action=action, target=target[:200], detail=detail)
+
+
+class AlarmSound(models.Model):
+    """Alarm sound uploaded by an administrator. Kept in the database so it survives redeploys."""
+
+    audio = models.BinaryField()
+    content_type = models.CharField(max_length=40, default='audio/mpeg')
 
 
 class SensorCalibration(models.Model):
