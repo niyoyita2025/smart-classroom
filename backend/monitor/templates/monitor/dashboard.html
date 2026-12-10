@@ -5,6 +5,7 @@
 {% block heading %}Emergency Technology – Smart Class Detection{% endblock %}
 {% block subheading %}<div class="page-sub">AI Powered • IoT Connected • Real-Time Monitoring</div>{% endblock %}
 {% block extra_filters %}
+  <span class="dash-role-pill">{% if user.is_staff %}Admin Dashboard{% else %}Live Dashboard{% endif %}</span>
   <span id="live-badge" class="live-badge stale"><span class="dot"></span><span id="live-text">Connecting…</span></span>
   <span class="clock" id="clock"></span>
   <button type="button" id="sound-toggle" class="btn btn-sm btn-outline-light" title="Beep when a reading goes outside its limits. Browsers allow sound after one click on the page."></button>
@@ -237,13 +238,11 @@
     <section class="card p-3 h-100">
       <h2 class="card-title"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Quick actions</h2>
       {% if user.is_staff %}
-      <div class="cmd-actions">
-        <a class="btn" href="{% url 'reports' %}"><i class="bi bi-file-earmark-bar-graph text-info me-2"></i>Generate report</a>
-        <a class="btn" href="{% url 'report_downloads' %}"><i class="bi bi-file-earmark-arrow-down text-info me-2"></i>Download PDF / Excel</a>
-        <a class="btn" href="{% url 'room_account_create' %}"><i class="bi bi-person-plus text-info me-2"></i>Create room account</a>
-        <a class="btn" href="{% url 'maintenance' %}"><i class="bi bi-tools text-info me-2"></i>Book maintenance</a>
-        <a class="btn" href="{% url 'devices' %}"><i class="bi bi-cpu text-info me-2"></i>Manage equipment</a>
-        <a class="btn btn-wide" href="{% url 'room_management' %}"><i class="bi bi-door-open text-info me-2"></i>Manage rooms</a>
+      <div class="qa-grid">
+        <a class="qa-tile qa-blue" href="{% url 'dashboard' %}"><i class="bi bi-display"></i><span>View live dashboard</span></a>
+        <a class="qa-tile qa-green" href="{% url 'reports' %}"><i class="bi bi-bar-chart-line"></i><span>Generate report</span></a>
+        <a class="qa-tile qa-purple" href="{% url 'room_management' %}"><i class="bi bi-gear-fill"></i><span>Manage rooms</span></a>
+        <a class="qa-tile qa-orange" href="{% url 'emergency_new' %}"><i class="bi bi-bell-fill"></i><span>Send alert</span></a>
       </div>
       {% else %}
       <p class="small-muted mb-0">Sign in as an administrator to generate reports and manage rooms.</p>

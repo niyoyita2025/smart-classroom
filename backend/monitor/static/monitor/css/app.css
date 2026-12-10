@@ -465,3 +465,17 @@ a { color: var(--primary); }
   .cmd-actions { grid-template-columns: 1fr; }
   .cmd-actions .btn-wide { grid-column: auto; }
 }
+
+/* Dashboard quick-action tiles (admin) */
+.dash .qa-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.dash .qa-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 92px; border-radius: 12px; color: #fff !important; font-weight: 600; font-size: .85rem; text-align: center;
+  text-decoration: none; box-shadow: 0 8px 18px rgba(2, 6, 23, .3); }
+.dash .qa-tile i { font-size: 1.5rem; }
+.dash .qa-tile:hover { filter: brightness(1.1); }
+.dash .qa-blue { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+.dash .qa-green { background: linear-gradient(135deg, #16a34a, #15803d); }
+.dash .qa-purple { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+.dash .qa-orange { background: linear-gradient(135deg, #f97316, #ea580c); }
+.dash .dash-role-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; color: #fff; font-weight: 700;
+  background: linear-gradient(90deg, #1d4ed8, #2563eb); box-shadow: 0 6px 16px rgba(37, 99, 235, .45); white-space: nowrap; }
