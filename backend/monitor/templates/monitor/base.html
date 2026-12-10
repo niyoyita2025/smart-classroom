@@ -206,6 +206,7 @@
   // that the browser can load (alarm.mp3, then alarm.wav). If none loads, the built-in tone repeats.
   // It stops when no critical incident is open, sound is off, or the alarm is silenced.
   const ALARM_SOURCES = [
+    {% if site.alarm_audio_name %}'{% url "alarm_sound" %}?v={{ site.updated_at|date:"U" }}',{% endif %}
     '{% static "monitor/sounds/SIREN ALERT ALARM SOUND.mp3" %}',
     '{% static "monitor/sounds/alarm.mp3" %}',
     '{% static "monitor/sounds/alarm.wav" %}'
