@@ -278,11 +278,11 @@
                 <td>{% if row.room.room_account %}{{ row.room.room_account.user.get_username }}{% if not row.room.room_account.active %} <span class="small-muted">(disabled)</span>{% endif %}{% else %}<span class="small-muted">No account</span>{% endif %}</td>
                 <td><span class="pill {% if row.status == 'normal' %}pill-ok{% elif row.status == 'warning' %}pill-warn{% elif row.status == 'critical' %}pill-crit{% else %}pill-off{% endif %}">{{ row.status_label }}</span></td>
                 <td>{% if row.latest %}{{ row.latest.timestamp|date:"d M Y, H:i" }}{% else %}<span class="small-muted">No readings</span>{% endif %}</td>
-                <td class="text-nowrap">
+                <td style="min-width:240px"><div class="d-flex flex-wrap gap-1">
                   <a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}?room={{ row.room.code|urlencode }}">View</a>
                   <a class="btn btn-sm btn-outline-secondary" href="{% url 'reports' %}?room={{ row.room.code|urlencode }}">Reports</a>
-                  {% if row.room.room_account %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'room_account_edit' row.room.room_account.pk %}">Edit / account</a>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'room_account_assign' row.room.pk %}">Create account</a>{% endif %}
-                </td>
+                  {% if row.room.room_account %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'room_account_edit' row.room.room_account.pk %}">Edit / account</a>{% else %}<a class="btn btn-sm btn-primary" href="{% url 'room_account_assign' row.room.pk %}">Create account</a>{% endif %}
+                </div></td>
               </tr>
             {% empty %}<tr><td colspan="8" class="text-center small-muted py-4">No laboratories have been added yet.</td></tr>{% endfor %}
           </tbody>
