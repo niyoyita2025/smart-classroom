@@ -202,3 +202,19 @@ class DeviceConnectionLogAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+
+
+from .models import AccessRequest  # noqa: E402
+
+
+@admin.register(AccessRequest)
+class AccessRequestAdmin(admin.ModelAdmin):
+    """Account requests from the login page. Create the user under Users, then mark the request approved."""
+    list_display = ('full_name', 'email', 'role', 'status', 'created_at')
+    list_filter = ('status', 'role')
+    search_fields = ('full_name', 'email', 'reason')
+    list_editable = ('status',)
+    readonly_fields = ('full_name', 'email', 'role', 'reason', 'created_at')
+
+    def has_add_permission(self, request):
+        return False

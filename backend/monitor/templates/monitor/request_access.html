@@ -1,0 +1,23 @@
+{% extends 'monitor/auth_base.html' %}
+{% block title %}Create account{% endblock %}
+{% block heading %}Request an account{% endblock %}
+{% block content %}
+  {% if submitted %}
+    <div class="alert alert-success small" role="status">
+      Thank you. Your request was sent. An administrator will create your account and contact you by email.
+    </div>
+  {% else %}
+    <p class="small text-muted">Accounts are approved by an administrator. Fill in the form and we will review it.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary btn-lg w-100" type="submit">Send request</button>
+    </form>
+  {% endif %}
+{% endblock %}

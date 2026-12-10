@@ -48,6 +48,22 @@ if RENDER_EXTERNAL_HOSTNAME:
 # Secret key the ESP32 / simulator must send in the X-API-KEY header.
 SENSOR_API_KEY = os.environ.get('SENSOR_API_KEY', 'classroom-demo-key')
 
+# Token needed on the "Create superuser" page. Empty = that page is switched off.
+SETUP_TOKEN = os.environ.get('SETUP_TOKEN', '')
+
+# Password-reset email. With no EMAIL_HOST set, emails are printed to the server log instead of sent.
+EMAIL_BACKEND = os.environ.get(
+    'DJANGO_EMAIL_BACKEND',
+    'django.core.mail.backends.smtp.EmailBackend' if os.environ.get('EMAIL_HOST')
+    else 'django.core.mail.backends.console.EmailBackend',
+)
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', '1') == '1'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Smart Classroom <noreply@smart-classroom.local>')
+
 # Folder where the trained machine-learning models are saved.
 ML_MODEL_DIR = BASE_DIR / 'ml_models'
 

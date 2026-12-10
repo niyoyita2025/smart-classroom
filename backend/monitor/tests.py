@@ -723,7 +723,7 @@ class SignInTests(TestCase):
 
     def test_admin_sign_in_uses_the_same_design(self):
         response = self.client.get('/admin/login/')
-        self.assertContains(response, 'Accounts are created by an administrator')
+        self.assertContains(response, 'New accounts are approved by an administrator')
 
 
 class OverviewTests(TestCase):

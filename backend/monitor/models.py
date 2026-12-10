@@ -593,3 +593,22 @@ class UserProfile(models.Model):
     def for_user(cls, user):
         profile, _ = cls.objects.get_or_create(user=user)
         return profile
+
+
+class AccessRequest(models.Model):
+    """A visitor asks for an account. An administrator creates the user and marks the request approved."""
+
+    STATUS_CHOICES = [('pending', 'Pending'), ('approved', 'Approved'), ('rejected', 'Rejected')]
+
+    full_name = models.CharField(max_length=120)
+    email = models.EmailField()
+    role = models.CharField(max_length=80, help_text='For example: lecturer, lab technician, staff')
+    reason = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.full_name} ({self.email}) - {self.get_status_display()}'
