@@ -335,7 +335,8 @@ class SimulationTests(TestCase):
         self.assertTrue(Alert.objects.filter(classroom=self.room, parameter='temperature').exists())
 
     def test_dashboard_shows_simulation_only_to_staff(self):
-        self.assertEqual(self.client.get('/?room=R1').status_code, 302)
+        self.assertEqual(self.client.get('/?room=R1').status_code, 200)
+        self.assertNotContains(self.client.get('/?room=R1'), 'data-scenario="bad"')
         self.client.force_login(self.staff)
         self.assertContains(self.client.get('/?room=R1'), 'data-scenario="bad"')
 

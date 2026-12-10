@@ -37,18 +37,25 @@ class AccessControlTests(TestCase):
         save_reading(self.room_b, BAD)
 
     def test_anonymous_visitors_are_sent_to_sign_in(self):
-        for url in ['/', '/history/', '/alerts/', '/reports/', '/devices/', '/laboratories/',
+        for url in ['/history/', '/alerts/', '/reports/', '/devices/', '/laboratories/',
                     '/environment/humidity/', '/search/?q=NYA', '/settings/', '/room/', '/account/profile/']:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 302, url)
             self.assertIn(reverse('login'), response['Location'], url)
 
     def test_anonymous_api_reads_are_refused_as_json(self):
-        for url in ['/api/latest/?classroom=NYA-A101', '/api/readings/?classroom=NYA-A101', '/api/devices/',
-                    '/api/classrooms/']:
+        for url in ['/api/devices/']:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 403, url)
             self.assertIn('administrator login required', response.json()['error'])
+
+    def test_dashboard_and_live_reads_are_public_but_controls_are_not(self):
+        self.assertEqual(self.client.get('/').status_code, 200)
+        self.assertEqual(self.client.get('/api/latest/?classroom=NYA-A101').status_code, 200)
+        self.assertEqual(self.client.get('/api/classrooms/').status_code, 200)
+        self.assertEqual(self.client.get('/api/readings/?classroom=NYA-A101').status_code, 200)
+        response = self.client.post('/api/control/', {'classroom': 'NYA-A101', 'actuator': 'fan', 'mode': 'on'})
+        self.assertEqual(response.status_code, 403)
 
     def test_device_posts_still_need_only_the_api_key(self):
         response = self.client.post('/api/readings/', {'x': 1}, content_type='application/json')

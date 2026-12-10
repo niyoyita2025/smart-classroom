@@ -368,7 +368,6 @@ def _selected_classroom(request):
 
 
 # ------------------------------------------------------------------ pages
-@staff_required
 def dashboard(request):
     classrooms, classroom = _selected_classroom(request)
     incidents.sync_devices()   # raise or close device-failure incidents as devices go quiet or return
@@ -1104,8 +1103,6 @@ def api_readings(request):
             return JsonResponse(compact_response(reading, ai), status=201)
         return JsonResponse(reading_to_dict(reading, analysis, ai), status=201)
 
-    if not _is_staff(request.user):
-        return JsonResponse({'error': 'administrator login required'}, status=403)
     readings = SensorReading.objects.select_related('classroom')
     code = request.GET.get('classroom')
     if code:
@@ -1127,7 +1124,6 @@ def api_readings(request):
     })
 
 
-@staff_json_required
 def api_latest(request):
     readings = SensorReading.objects.select_related('classroom', 'device')
     code = request.GET.get('classroom')
@@ -1147,7 +1143,6 @@ def _latest_payload(reading):
     return data
 
 
-@staff_json_required
 def api_stream(request):
     """Server-Sent Events: push every new reading to the dashboard the moment it is saved.
 
@@ -1263,7 +1258,6 @@ def api_incidents_stream(request):
     return response
 
 
-@staff_json_required
 def api_classrooms(request):
     return JsonResponse({'classrooms': [
         {'code': c.code, 'name': c.name, 'building': c.building} for c in Classroom.objects.all()
