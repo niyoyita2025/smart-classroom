@@ -518,6 +518,75 @@ def reports(request):
     })
 
 
+def _sensor_last_text(sensor, latest):
+    """Last value for one registered sensor, taken from the room's latest reading (blank when unknown)."""
+    if latest is None:
+        return '—'
+    kind = sensor.sensor_type
+    if kind == 'temp_humidity':
+        return f'{latest.temperature:.1f}°C / {latest.humidity:.0f}%'
+    if kind == 'light':
+        return f'{latest.light:.0f} lx'
+    if kind == 'noise':
+        return f'{latest.noise:.0f} dB'
+    if kind == 'co2':
+        return f'{latest.air_quality:.0f} ppm'
+    if kind == 'particulate':
+        return '—' if latest.pm25 is None else f'{latest.pm25:.0f} µg/m³'
+    if kind == 'voc':
+        return '—' if latest.voc_index is None else f'{latest.voc_index:.0f}'
+    if kind == 'presence':
+        return '—' if latest.occupied is None else ('Occupied' if latest.occupied else 'Empty')
+    return 'Normal'
+
+
+def _rooms_sensors_context(classroom):
+    """Figures for the Rooms & Sensors dashboard: room cards, selected-room readings, chart, sensor table."""
+    rows = room_rows()
+    counts = {'normal': 0, 'warning': 0, 'critical': 0, 'no_data': 0}
+    for row in rows:
+        counts[row['status']] += 1
+    sensors_total = sum(r['sensors_total'] for r in rows)
+    sensors_active = sum(r['sensors_active'] for r in rows)
+    if not sensors_total:   # no sensors registered: count the ESP32 nodes instead
+        sensors_total = sum(r['devices_total'] for r in rows)
+        sensors_active = sum(r['devices_online'] for r in rows)
+    at_risk = counts['warning'] + counts['critical']
+    total = len(rows)
+    ring = []
+    if total:
+        start = 0.0
+        for key, colour in (('normal', '#22c55e'), ('warning', '#f59e0b'), ('critical', '#ef4444'), ('no_data', '#64748b')):
+            end = start + counts[key] * 100.0 / total
+            if counts[key]:
+                ring.append(f'{colour} {start:.2f}% {end:.2f}%')
+            start = end
+    latest = None
+    chart = {'labels': [], 'temperature': [], 'humidity': [], 'light': []}
+    sensor_rows = []
+    if classroom:
+        recent = list(classroom.readings.order_by('-timestamp')[:20])
+        latest = recent[0] if recent else None
+        for reading in reversed(recent):
+            chart['labels'].append(timezone.localtime(reading.timestamp).strftime('%H:%M'))
+            chart['temperature'].append(round(reading.temperature, 1))
+            chart['humidity'].append(round(reading.humidity, 1))
+            chart['light'].append(round(reading.light))
+        for sensor in classroom.sensors.select_related('classroom'):
+            sensor_rows.append({'sensor': sensor, 'last': _sensor_last_text(sensor, latest)})
+    return {
+        'room_rows': rows, 'room_counts': counts, 'rooms_total': total,
+        'sensors_total': sensors_total, 'sensors_active': sensors_active,
+        'sensors_pct': round(sensors_active * 100 / sensors_total) if sensors_total else 0,
+        'rooms_at_risk': at_risk,
+        'system_health': 'Critical' if counts['critical'] else ('Attention' if counts['warning'] else 'Healthy'),
+        'ring_gradient': ', '.join(ring) if ring else '#334155 0% 100%',
+        'sel_latest': latest, 'rs_chart': chart, 'sensor_rows': sensor_rows,
+        'fire_open': Incident.objects.filter(status__in=['open', 'acknowledged', 'investigating'],
+                                             category='fire').count(),
+    }
+
+
 @staff_required
 def devices_page(request):
     classrooms, classroom = _selected_classroom(request)
@@ -534,6 +603,7 @@ def devices_page(request):
         'resent_total': sum(d.buffered_count for d in devices),
         'sensor_total': sum(d.channels or 0 for d in devices),
         'logs': DeviceConnectionLog.objects.select_related('device')[:25],
+        **_rooms_sensors_context(classroom),
     })
 
 
