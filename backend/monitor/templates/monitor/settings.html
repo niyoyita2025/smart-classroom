@@ -118,6 +118,14 @@
       <div class="col-6"><label for="{{ form.escalation_minutes.id_for_label }}">Critical reminder (min)</label>{{ form.escalation_minutes }}</div>
       <div class="col-12"><label for="{{ form.recovery_readings.id_for_label }}">Normal readings before an incident closes</label>{{ form.recovery_readings }}</div>
     </div>
+    <div class="dp-sound mt-3">
+      <label for="alarm_file"><i class="bi bi-music-note-beamed me-1"></i>Emergency alarm sound</label>
+      <div class="small dp-muted mb-1">Now playing: {% if site.alarm_audio_name %}<b>{{ site.alarm_audio_name }}</b> (uploaded by an administrator){% else %}<b>Default siren</b>{% endif %}</div>
+      <input type="file" name="alarm_file" id="alarm_file" class="form-control" accept=".mp3,.wav,.ogg,audio/*">
+      <div class="small dp-muted mt-1">MP3, WAV or OGG, up to 1.5 MB. It loops while a critical alert is open. Change it any time, then press Save.</div>
+      {% if site.alarm_audio_name %}<div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="remove_alarm_file" id="remove_alarm_file"><label class="form-check-label" for="remove_alarm_file">Go back to the default siren</label></div>
+      <audio controls preload="none" src="{% url 'alarm_sound' %}" class="w-100 mt-2"></audio>{% endif %}
+    </div>
     <div class="small dp-muted mt-2">Email, SMS and browser alerts are chosen per person on <a href="{% url 'account_settings' %}">My settings</a>.</div>
     <div class="text-end mt-3"><button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Save Notifications</button></div>
   </section></div>
