@@ -1,0 +1,99 @@
+{% extends 'monitor/base.html' %}
+{% load static %}
+{% block title %}Reports Dashboard{% endblock %}
+{% block body_attrs %} data-theme="dark" data-bs-theme="dark" class="command-page"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'monitor/css/dashboards.css' %}">{% endblock %}
+{% block heading %}Reports Dashboard{% endblock %}
+{% block subheading %}<div class="page-sub">Generate and download comprehensive reports</div>{% endblock %}
+
+{% block content %}
+<div class="dash dp">
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-blue"><div class="cmd-tile-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
+    <div><div class="cmd-tile-label">Reports Generated</div><div class="cmd-tile-value">{{ total_dl }}</div><div class="cmd-tile-foot">all time</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-green"><div class="cmd-tile-icon"><i class="bi bi-check-circle-fill"></i></div>
+    <div><div class="cmd-tile-label">This Month</div><div class="cmd-tile-value">{{ month_dl }}</div><div class="cmd-tile-foot">reports downloaded</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-purple"><div class="cmd-tile-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+    <div><div class="cmd-tile-label">Incidents</div><div class="cmd-tile-value">{{ incidents_total }}</div><div class="cmd-tile-foot">on record</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-orange"><div class="cmd-tile-icon"><i class="bi bi-download"></i></div>
+    <div><div class="cmd-tile-label">Report Types</div><div class="cmd-tile-value">{{ type_count }}</div><div class="cmd-tile-foot">Excel and PDF</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-3"><section class="dp-card dp-filter">
+    <h2><i class="bi bi-funnel-fill"></i>Report Filters</h2>
+    <form method="get" action="{{ base }}">
+      <input type="hidden" name="download" value="1">
+      <label for="{{ form.report.id_for_label }}">Report Type</label>{{ form.report }}
+      <label for="{{ form.room.id_for_label }}">Room</label>{{ form.room }}
+      <label for="{{ form.date_from.id_for_label }}">From</label>{{ form.date_from }}
+      <label for="{{ form.date_to.id_for_label }}">To</label>{{ form.date_to }}
+      <label for="{{ form.severity.id_for_label }}">Severity</label>{{ form.severity }}
+      <label for="{{ form.file_format.id_for_label }}">Format</label>{{ form.file_format }}
+      <button class="btn btn-primary w-100 mt-3" type="submit"><i class="bi bi-search me-1"></i>Generate Report</button>
+    </form>
+  </section></div>
+  <div class="col-12 col-lg-6"><section class="dp-card">
+    <h2><i class="bi bi-bar-chart-fill"></i>Reports Overview</h2>
+    <div class="dp-chart"><canvas data-dp-src="overview-data" data-dp-type="line" aria-label="Downloads, incidents and device events over 7 days"></canvas></div>
+    {{ overview|json_script:"overview-data" }}
+  </section></div>
+  <div class="col-12 col-lg-3"><section class="dp-card">
+    <h2><i class="bi bi-file-earmark-text-fill"></i>Incidents by Room</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <div class="dp-donut" style="--g:{{ room_gradient }}"><div><b>{{ room_total }}</b><span>Total</span></div></div>
+      <div class="dp-legend">{% for l in room_legend %}<div><i style="background:{{ l.colour }}"></i>{{ l.label|truncatechars:14 }}<b>{{ l.pct }}%</b></div>{% empty %}<div class="dp-muted">No incidents yet.</div>{% endfor %}</div>
+    </div>
+  </section></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-4"><section class="dp-card">
+    <h2><i class="bi bi-bar-chart-line-fill"></i>Report Types <small class="dp-muted fw-normal">(records)</small></h2>
+    <div class="dp-bars">{% for b in type_bars %}<div><b>{{ b.n }}</b><span class="bar" style="height:{{ b.h }}%;background:{{ b.colour }}"></span><em>{{ b.label }}</em></div>{% endfor %}</div>
+  </section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card">
+    <h2><i class="bi bi-gear-fill"></i>System Summary</h2>
+    <div class="dp-sum">
+      <div><i class="bi bi-thermometer-half text-danger"></i><b>{% if summary.temperature is not None %}{{ summary.temperature }}°C{% else %}—{% endif %}</b>Temp</div>
+      <div><i class="bi bi-droplet-fill text-primary"></i><b>{% if summary.humidity is not None %}{{ summary.humidity }}%{% else %}—{% endif %}</b>Humidity</div>
+      <div><i class="bi bi-sun-fill text-warning"></i><b>{% if summary.light is not None %}{{ summary.light|floatformat:0 }} lx{% else %}—{% endif %}</b>Light</div>
+      <div><i class="bi bi-volume-up-fill" style="color:#a78bfa"></i><b>{% if summary.noise is not None %}{{ summary.noise|floatformat:0 }} dB{% else %}—{% endif %}</b>Noise</div>
+      <div><i class="bi bi-leaf-fill text-success"></i><b>{{ summary.air_label }}</b>Air Quality</div>
+    </div>
+    <div class="small dp-muted mt-2">Average of the latest reading in each room.</div>
+  </section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card">
+    <h2><i class="bi bi-file-earmark-text-fill"></i>Report Preview <a class="dp-more" href="{% url 'incidents' %}">View Full Report →</a></h2>
+    <div class="dp-preview"><h3>Smart Class Detection System Report</h3><div class="per">Period: {{ preview.period }}</div>
+      <table><tr><td>Total Readings</td><td>{{ preview.readings }}</td></tr><tr><td>Total Incidents</td><td>{{ preview.incidents }}</td></tr>
+        <tr><td>Critical Incidents</td><td>{{ preview.critical }}</td></tr><tr><td>Resolved</td><td>{{ preview.resolved }}</td></tr></table></div>
+  </section></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-xl-8"><section class="dp-card">
+    <h2><i class="bi bi-file-earmark-text-fill"></i>Recent Reports <a class="dp-more" href="{{ base }}">View All →</a></h2>
+    <div class="table-responsive"><table class="dp-table">
+      <thead><tr><th>#</th><th>Report Name</th><th>Type</th><th>Date Generated</th><th>Records</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for r in recent %}
+        <tr><td>{{ forloop.counter }}</td><td>{{ r.title|truncatechars:40 }}</td><td>{{ r.type }}</td><td class="text-nowrap">{{ r.when|date:"M d, Y H:i" }}</td><td>{{ r.records|default:"—" }}</td>
+          <td class="text-nowrap"><a class="dp-view blue" href="{{ r.view }}">View</a> <a class="dp-view green" href="{{ r.download }}">Download</a></td></tr>
+      {% empty %}<tr><td colspan="6" class="text-center dp-muted py-4">No report has been downloaded yet. Use the filters on the left to generate one.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </section></div>
+  <div class="col-12 col-xl-4"><section class="dp-card">
+    <h2><i class="bi bi-lightning-charge-fill text-warning"></i>Quick Actions</h2>
+    <div class="dp-qa">
+      <a class="q-red" href="{{ base }}?download=1&report=incidents&file_format=pdf"><i class="bi bi-file-earmark-pdf-fill"></i>Download PDF Report</a>
+      <a class="q-green" href="{{ base }}?download=1&report=readings&file_format=xlsx"><i class="bi bi-file-earmark-excel-fill"></i>Download Excel Report</a>
+      <a class="q-purple" href="{{ base }}?download=1&report=maintenance&file_format=xlsx"><i class="bi bi-calendar-check-fill"></i>Maintenance Excel</a>
+      <a class="q-blue" href="{% url 'reports' %}"><i class="bi bi-bar-chart-fill"></i>View Analytics</a>
+    </div>
+  </section></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'monitor/js/dashboards.js' %}"></script>{% endblock %}
