@@ -1,0 +1,18 @@
+{% extends 'monitor/base.html' %}
+{% block title %}About{% endblock %}
+{% block heading %}About{% endblock %}
+
+{% block content %}
+<div class="card p-4">
+  <h2 class="h4 mb-1">{{ site.project_name }}</h2>
+  <p class="small-muted mb-3">{{ site.organisation }}</p>
+  <p>Emergency Technology &ndash; Smart Class Detection watches every laboratory and classroom in real time. IoT sensor nodes report temperature, humidity, light, noise, air quality and smoke, and the system turns those readings into alerts, incidents and reports.</p>
+  <ul class="mb-0">
+    <li><b>Live Classroom</b> &ndash; the status of every room at a glance.</li>
+    <li><b>Rooms &amp; Sensors</b> &ndash; the IoT devices and whether they are online.</li>
+    <li><b>Alerts</b> &ndash; open problems that need attention.</li>
+    <li><b>Analytics (AI/ML)</b> &ndash; comfort predictions, anomaly detection and forecasts.</li>
+    <li><b>Forms &amp; Logs</b> &ndash; the full history of readings.</li>
+  </ul>
+</div>
+{% endblock %}
