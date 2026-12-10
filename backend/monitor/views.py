@@ -1411,3 +1411,10 @@ def account_settings(request):
     else:
         form = AccountSettingsForm(instance=profile)
     return render(request, 'monitor/account_settings.html', {'form': form, 'nav': 'account_settings'})
+
+
+# ------------------------------------------------------------------ about (any signed-in user)
+@login_required(login_url='login')
+def about(request):
+    """Short description of the project, shown from the sidebar."""
+    return render(request, 'monitor/about.html', {'nav': 'about', 'site': SystemSettings.load()})
