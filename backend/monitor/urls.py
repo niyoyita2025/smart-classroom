@@ -3,7 +3,7 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 
 from . import auth_views as account_views
-from . import views
+from . import dash_views, views
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
@@ -38,15 +38,19 @@ urlpatterns = [
     path('environment/<str:parameter>/', views.environment, name='environment'),
     path('search/', views.search, name='search'),
     path('history/', views.history, name='history'),
-    path('alerts/', views.alerts_page, name='alerts'),
+    path('alerts/', dash_views.alerts_dashboard, name='alerts'),
+    path('alerts/list/', views.alerts_page, name='alerts_list'),
     path('alerts/resolve/', views.resolve_alerts, name='resolve_alerts'),
-    path('reports/', views.reports, name='reports'),
+    path('reports/', dash_views.analytics_dashboard, name='reports'),
+    path('analytics/details/', views.reports, name='reports_detail'),
+    path('users/', dash_views.users_dashboard, name='users_dashboard'),
+    path('forms-logs/', dash_views.forms_logs, name='forms_logs'),
     path('devices/', views.devices_page, name='devices'),
     path('thresholds/', views.thresholds_page, name='thresholds'),
     path('measurements/', views.measurement_entry, name='measurement_entry'),
     path('incidents/', views.incidents_list, name='incidents'),
     path('emergencies/new/', views.emergency_new, name='emergency_new'),
-    path('downloads/', views.report_downloads, name='report_downloads'),
+    path('downloads/', dash_views.reports_dashboard, name='report_downloads'),
     path('incidents/<str:code>/', views.incident_detail, name='incident_detail'),
     path('settings/', views.settings_page, name='settings'),
 
