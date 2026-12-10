@@ -395,6 +395,41 @@ def _selected_classroom(request):
 
 
 # ------------------------------------------------------------------ pages
+def _control_center(request):
+    """Administrator panels on the dashboard: users, health insight, logs and report links."""
+    from .models import AccessRequest
+    User = get_user_model()
+    users = User.objects.all()
+    admins = users.filter(is_superuser=True).count()
+    staff = users.filter(is_staff=True, is_superuser=False).count()
+    room_accounts = RoomAccount.objects.filter(active=True).count()
+    recent_users = []
+    for u in users.exclude(last_login=None).order_by('-last_login')[:3]:
+        role = 'Admin' if u.is_superuser else ('Staff' if u.is_staff else 'Room account')
+        recent_users.append({'name': u.get_full_name() or u.get_username(), 'role': role,
+                             'last': u.last_login, 'active': u.is_active})
+    rooms = room_rows()
+    total = len(rooms)
+    normal = sum(1 for r in rooms if r['status'] == 'normal')
+    attention = sum(1 for r in rooms if r['status'] in ('warning', 'critical'))
+    devices = Device.objects.all()
+    online = sum(1 for d in devices if d.online)
+    open_inc = Incident.objects.filter(status__in=['open', 'acknowledged', 'investigating']).count()
+    health = round(normal * 100 / total) if total else None
+    risk = 'High Risk' if any(r['status'] == 'critical' for r in rooms) else ('Medium Risk' if attention else 'Low Risk')
+    return {
+        'users_total': users.count(), 'admins': admins, 'staff': staff, 'room_accounts': room_accounts,
+        'pending_requests': AccessRequest.objects.filter(status='pending').count(),
+        'recent_users': recent_users,
+        'health': health, 'risk': risk, 'rooms_total': total, 'rooms_normal': normal,
+        'devices_online': online, 'devices_total': devices.count(), 'open_incidents': open_inc,
+        'audit': list(AuditLog.objects.select_related('user')[:5]),
+        'conn_logs': list(DeviceConnectionLog.objects.select_related('device')[:5]),
+        'reports': [(key, spec['title']) for key, spec in list(exports.REPORTS.items())[:5]],
+        'site_url': request.build_absolute_uri('/'),
+    }
+
+
 def dashboard(request):
     classrooms, classroom = _selected_classroom(request)
     incidents.sync_devices()   # raise or close device-failure incidents as devices go quiet or return
@@ -424,6 +459,7 @@ def dashboard(request):
         'overview': fleet_overview(),
         'alert_settings': incidents.alert_settings_payload(SystemSettings.load()),
         'open_incidents': incidents.open_payload(classroom) if classroom else [],
+        'control': _control_center(request) if request.user.is_staff else None,
     })
 
 
