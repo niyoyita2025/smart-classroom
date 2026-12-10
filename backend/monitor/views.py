@@ -860,9 +860,21 @@ def settings_page(request):
             return redirect('settings')
     else:
         form = SystemSettingsForm(instance=site)
+    fleet = fleet_overview()
+    metrics = ml.load_metrics() or {}
+    macro = (metrics.get('report') or {}).get('macro avg', {})
+    User = get_user_model()
+    thresholds = ThresholdSetting.objects.all().order_by('parameter')
     return render(request, 'monitor/settings.html', {
         'form': form, 'site': site, 'nav': 'settings',
         'recent_audit': AuditLog.objects.select_related('user')[:15],
+        'thresholds': thresholds, 'fleet': fleet, 'time_zone': settings.TIME_ZONE,
+        'model_active': bool(metrics), 'accuracy': round(metrics.get('accuracy', 0) * 100, 1) if metrics else None,
+        'macro_f1': round(macro.get('f1-score', 0) * 100, 1) if macro else None,
+        'training_rows': metrics.get('training_rows'), 'algorithm': metrics.get('algorithm', ''),
+        'users_total': User.objects.count(), 'admins_total': User.objects.filter(is_superuser=True).count(),
+        'session_days': round(settings.SESSION_COOKIE_AGE / 86400),
+        'last_audit': AuditLog.objects.order_by('-created_at').first(),
     })
 
 
