@@ -1,0 +1,80 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Reports & downloads{% endblock %}
+{% block heading %}Reports and downloads{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Excel and PDF reports built from the database at the moment you download them.</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-lg-8">
+    <div class="card p-4">
+      <form method="get" novalidate>
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ form.report.id_for_label }}">{{ form.report.label }}</label>
+            {{ form.report }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ form.file_format.id_for_label }}">{{ form.file_format.label }}</label>
+            {{ form.file_format }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ form.room.id_for_label }}">{{ form.room.label|default:"Laboratory" }}</label>
+            {{ form.room }}
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="{{ form.date_from.id_for_label }}">{{ form.date_from.label }}</label>
+            {{ form.date_from }}
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="{{ form.date_to.id_for_label }}">{{ form.date_to.label }}</label>
+            {{ form.date_to }}
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+            {{ form.category }}
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ form.severity.id_for_label }}">{{ form.severity.label }}</label>
+            {{ form.severity }}
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="{{ form.source.id_for_label }}">{{ form.source.label }}</label>
+            {{ form.source }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ form.parameter.id_for_label }}">{{ form.parameter.label }}</label>
+            {{ form.parameter }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ form.device_status.id_for_label }}">{{ form.device_status.label }}</label>
+            {{ form.device_status }}
+          </div>
+        </div>
+        {% if form.errors %}
+          <div class="alert alert-danger mt-3 mb-0 py-2 small">Check the highlighted filters: {{ form.errors.as_text|striptags }}</div>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
+          <button class="btn btn-primary" type="submit" name="download" value="1"><i class="bi bi-file-earmark-arrow-down me-1"></i>Download report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-4">
+    <div class="card p-4 h-100">
+      <h2 class="card-title">What is in each report</h2>
+      <dl class="small mb-3">
+        <dt>Emergency and incident records</dt>
+        <dd class="text-muted">Reference, room, type, severity, who was responsible, who raised, acknowledged and responded, and when it was resolved.</dd>
+        <dt>Sensor measurement report</dt>
+        <dd class="text-muted">Every stored reading with its room, device and condition.</dd>
+        <dt>IoT device connection status</dt>
+        <dd class="text-muted">Each device with its Wi-Fi network, IP and MAC address, signal, and last communication. Filter to offline devices here.</dd>
+        <dt>IoT connection and offline events</dt>
+        <dd class="text-muted">Dated history: devices going offline, reconnecting, changing Wi-Fi or IP address.</dd>
+      </dl>
+      <div class="small text-muted">PDF files show up to {{ pdf_limit }} records with a chart. Excel files hold up to {{ xlsx_limit }} records with filters and frozen headings. Blank cells mean no value was recorded.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

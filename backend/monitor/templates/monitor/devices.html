@@ -1,0 +1,68 @@
+{% extends 'monitor/base.html' %}
+{% block title %}IoT and Wi-Fi monitoring{% endblock %}
+{% block heading %}IoT and Wi-Fi monitoring{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">ESP32 devices, their network connection and sensor health. A device is <b>offline</b> when nothing arrives for {{ offline_after }} seconds. Offline devices are never shown as normal, and missing measurements are never shown as zero.</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-green"><i class="bi bi-wifi"></i></span><div><div class="stat-value">{{ online_count }}</div><div class="stat-label">Online</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-grey"><i class="bi bi-wifi-off"></i></span><div><div class="stat-value">{{ offline_count }}</div><div class="stat-label">Offline</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-amber"><i class="bi bi-arrow-repeat"></i></span><div><div class="stat-value">{{ resent_total }}</div><div class="stat-label">Readings re-sent after outages</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-blue"><i class="bi bi-broadcast"></i></span><div><div class="stat-value">{{ sensor_total }}</div><div class="stat-label">Sensor channels reporting</div></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-xl-8">
+    <div class="card p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr>
+            <th>Status</th><th>Device</th><th>Room</th><th>Wi-Fi network</th><th>IP address</th><th>MAC address</th>
+            <th>Signal</th><th>Sensors</th><th>Health</th><th>Sync</th><th>Last communication</th>
+          </tr></thead>
+          <tbody>
+          {% for d in devices %}
+            <tr>
+              <td>{% if d.online %}<span class="pill pill-ok">Online</span>{% else %}<span class="pill pill-off">Offline</span>{% endif %}</td>
+              <td><div class="fw-semibold">{{ d.device_id }}</div><div class="small text-muted">{{ d.firmware|default:"firmware unknown" }}</div></td>
+              <td>{{ d.classroom.code|default:"—" }}</td>
+              <td class="small">{{ d.ssid|default:"—" }}</td>
+              <td class="small text-nowrap">{{ d.ip_address|default:"—" }}</td>
+              <td class="small text-nowrap">{{ d.mac_address|default:"—" }}</td>
+              <td class="small text-nowrap">{% if d.rssi is not None %}{{ d.rssi }} dBm <span class="text-muted">({{ d.signal }})</span>{% else %}—{% endif %}</td>
+              <td class="small">{% if d.channels is None %}<span class="text-muted">no data yet</span>{% else %}{{ d.channels }} of 7{% if d.channels < 7 %} <span class="pill pill-warn">check</span>{% endif %}{% endif %}</td>
+              <td class="small">{% if d.uptime_s is not None %}up {% widthratio d.uptime_s 60 1 %} min{% else %}—{% endif %}{% if d.free_heap is not None %}<div class="text-muted">RAM {% widthratio d.free_heap 1024 1 %} KB</div>{% endif %}</td>
+              <td class="small">{% if d.buffered_count %}<span class="pill pill-info">{{ d.buffered_count }} re-sent</span>{% else %}<span class="text-muted">up to date</span>{% endif %}</td>
+              <td class="small text-nowrap">{% if d.last_seen %}{{ d.last_seen|timesince }} ago{% else %}never{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="11" class="text-center text-muted p-4">
+              No devices yet. Start the Wokwi ESP32 or run <code>python tools/simulate_esp32.py</code>.
+            </td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card p-3 h-100">
+      <h2 class="card-title"><i class="bi bi-clock-history me-1 text-secondary"></i>Connection events</h2>
+      {% for log in logs %}
+        <div class="py-2 border-top small">
+          <span class="fw-semibold">{{ log.device.device_id }}</span> · {{ log.get_event_display }}
+          <div class="text-muted">{{ log.created_at|date:"d M H:i:s" }}{% if log.detail %} · {{ log.detail }}{% endif %}</div>
+        </div>
+      {% empty %}
+        <div class="small text-muted">No connection events yet. Wi-Fi changes, offline periods and reconnections appear here.</div>
+      {% endfor %}
+      <a class="small d-inline-block mt-2" href="{% url 'report_downloads' %}">Download IoT reports →</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>setTimeout(() => location.reload(), 10000);</script>
+{% endblock %}

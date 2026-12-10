@@ -1,0 +1,31 @@
+{% extends 'monitor/base.html' %}
+{% block title %}My settings{% endblock %}
+{% block heading %}My settings{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">How this account receives alerts and how often the dashboard refreshes.</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <section class="card p-4">
+      <h2 class="card-title">Notifications and refresh</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.refresh_seconds.id_for_label }}">{{ form.refresh_seconds.label }}</label>
+          {{ form.refresh_seconds }}
+          <div class="form-text">Between 2 and 60 seconds. Lower values show new readings sooner.</div>
+          {% for error in form.refresh_seconds.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% for field in form %}{% if field.field.widget.input_type == 'checkbox' %}
+          <div class="form-check mb-2">
+            {{ field }}
+            <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% if field.name == 'email_alerts' or field.name == 'sms_alerts' %}<div class="form-text">Saved now; sent once the administrator connects a mail or SMS service.</div>{% endif %}
+          </div>
+        {% endif %}{% endfor %}
+        <button class="btn btn-primary mt-3" type="submit"><i class="bi bi-check-lg me-1"></i>Save settings</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends 'monitor/base.html' %}
+{% block title %}{{ info.label }}{% endblock %}
+{% block heading %}{{ info.label }}{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">{{ info.blurb }} Each room is judged against its own limits.</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  {% for key, p in parameters.items %}
+  <div class="col-6 col-lg-3">
+    <a class="ref-sensor ref-sensor-{{ key }} {% if key == parameter %}active{% endif %}" href="{% url 'environment' key %}">
+      <span class="ref-sensor-icon"><i class="bi {{ p.icon }}"></i></span>
+      <span><span class="d-block fw-semibold">{{ p.label }}</span><span class="small text-muted">{{ p.unit_label }}</span></span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  {% if selected %}
+  <div class="col-12 col-lg-8">
+    <div class="card p-3 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h2 class="card-title mb-0">Sensor trends · {{ selected.code }} <span class="small text-muted">({{ selected.name }})</span></h2>
+        <div class="d-flex flex-wrap gap-2">
+          {% for r in rooms %}<a class="room-chip {% if r == selected %}active{% endif %}" href="?room={{ r.code }}">{{ r.code }}</a>{% endfor %}
+        </div>
+      </div>
+      <div style="height:300px"><canvas id="env-trend" aria-label="{{ info.label }} trend"></canvas></div>
+      <div class="small text-muted mt-2">Dashed lines show the ideal range for this room. Readings are real sensor data or simulated data, as recorded.</div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="col-12 {% if selected %}col-lg-4{% endif %}">
+    <div class="card p-3 h-100">
+      <h2 class="card-title">Sensor status</h2>
+      {% for row in table %}
+      <div class="d-flex justify-content-between align-items-center gap-2 py-2 {% if not forloop.first %}border-top{% endif %}">
+        <div>
+          <div class="fw-semibold">{{ row.room.code }} <span class="small text-muted fw-normal">{{ row.room.name }}</span></div>
+          <div class="small text-muted">{% if row.when %}Last update {{ row.when|date:"d M H:i" }}{% else %}No readings yet{% endif %}</div>
+        </div>
+        <span class="pill pill-{% if row.status == 'good' %}ok{% elif row.status == 'warning' %}warn{% elif row.status == 'critical' %}crit{% else %}off{% endif %}">{% if row.status == 'good' %}Working{% elif row.status == 'warning' %}Check{% elif row.status == 'critical' %}Critical{% else %}No data{% endif %}</span>
+      </div>
+      {% empty %}
+      <p class="text-muted mb-0">No laboratories yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card p-3 mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="card-title mb-0">Latest value by laboratory</h2>
+    <span class="small text-muted">Units: {{ info.unit_label }}</span>
+  </div>
+  {% if table %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Laboratory</th><th>Latest value</th><th>Ideal range</th><th>Condition</th><th>Measured</th></tr></thead>
+      <tbody>
+      {% for row in table %}
+        <tr>
+          <td><a href="{% url 'environment' parameter %}?room={{ row.room.code }}" class="fw-semibold text-decoration-none">{{ row.room.code }}</a> <span class="small text-muted">{{ row.room.name }}</span></td>
+          <td class="fw-semibold">{% if row.value is None %}<span class="text-muted">no data</span>{% else %}{{ row.value|floatformat:"1" }} {{ row.limit.unit }}{% endif %}</td>
+          <td class="small">{{ row.limit.ideal_min|floatformat:"-1" }} – {{ row.limit.ideal_max|floatformat:"-1" }} {{ row.limit.unit }}</td>
+          <td><span class="pill pill-{% if row.status == 'good' %}ok{% elif row.status == 'warning' %}warn{% elif row.status == 'critical' %}crit{% else %}off{% endif %}">{% if row.status == 'good' %}Normal{% elif row.status == 'warning' %}Warning{% elif row.status == 'critical' %}Critical{% else %}No data{% endif %}</span></td>
+          <td class="small text-nowrap">{% if row.when %}{{ row.when|date:"d M H:i" }}{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted mb-0">No laboratories yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if selected %}
+{{ selected_limit|json_script:"env-limit" }}
+<script>
+(async function () {
+  const key = "{{ parameter|escapejs }}";
+  const limit = JSON.parse(document.getElementById('env-limit').textContent);
+  try {
+    const res = await fetch('/api/readings/?limit=72&classroom=' + encodeURIComponent("{{ selected.code|escapejs }}"));
+    const rows = (await res.json()).readings.filter(r => r[key] !== null && r[key] !== undefined);
+    const labels = rows.map(r => new Date(r.timestamp).toLocaleString([], {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}));
+    const values = rows.map(r => r[key]);
+    const line = v => labels.map(() => v);
+    new Chart(document.getElementById('env-trend'), {
+      type: 'line',
+      data: {labels, datasets: [
+        {label: "{{ info.label|escapejs }} (" + limit.unit + ')', data: values, borderColor: '#1d63d6', backgroundColor: 'rgba(29,99,214,.10)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0},
+        {label: 'Ideal max', data: line(limit.ideal_max), borderColor: '#b91c1c', borderDash: [6, 4], pointRadius: 0, borderWidth: 1},
+        {label: 'Ideal min', data: line(limit.ideal_min), borderColor: '#b45309', borderDash: [6, 4], pointRadius: 0, borderWidth: 1},
+      ]},
+      options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
+                scales: {x: {ticks: {maxTicksLimit: 8}}}, plugins: {legend: {position: 'bottom'}}}
+    });
+  } catch (e) { console.warn('Trend could not be loaded', e); }
+})();
+</script>
+{% endif %}
+{% endblock %}

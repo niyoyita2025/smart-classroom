@@ -1,0 +1,54 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Maintenance{% endblock %}
+{% block heading %}Maintenance requests{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Assign room maintenance, update progress, and record completed work.</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-8">
+    <div class="row g-3">
+      <div class="col-4"><div class="card stat-card"><span class="stat-icon tone-amber"><i class="bi bi-hourglass-split"></i></span><div><div class="stat-value">{{ counts.pending }}</div><div class="stat-label">Pending</div></div></div></div>
+      <div class="col-4"><div class="card stat-card"><span class="stat-icon tone-blue"><i class="bi bi-gear-wide-connected"></i></span><div><div class="stat-value">{{ counts.in_progress }}</div><div class="stat-label">In progress</div></div></div></div>
+      <div class="col-4"><div class="card stat-card"><span class="stat-icon tone-green"><i class="bi bi-check-circle"></i></span><div><div class="stat-value">{{ counts.completed }}</div><div class="stat-label">Completed</div></div></div></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="ref-panel">
+      <span class="ref-panel-icon" aria-hidden="true"><i class="bi bi-wrench-adjustable"></i></span>
+      <div class="ref-panel-title">Maintenance request</div>
+      <div class="ref-panel-text">Room accounts send requests here. Assign each one, set a due date and record the work.</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for task in tasks %}
+  <div class="col-12">
+    <article class="card p-3">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <div>
+          <div class="d-flex gap-2 align-items-center"><h2 class="h6 mb-0">{{ task.title }}</h2><span class="badge bg-{% if task.priority == 'urgent' %}danger{% elif task.priority == 'high' %}warning text-dark{% else %}secondary{% endif %}">{{ task.get_priority_display }}</span></div>
+          <div class="small-muted mt-1">{{ task.classroom.name }} · {{ task.classroom.code }} · Submitted {{ task.created_at|date:"d M Y H:i" }} by {{ task.requested_by.get_username|default:"room staff" }}</div>
+          <p class="mt-2 mb-0">{{ task.description }}</p>
+          <div class="small mt-2 d-flex flex-wrap gap-2 align-items-center">
+            <span class="badge bg-light text-dark border">{{ task.get_maintenance_type_display }}</span>
+            {% if task.attachment %}<a href="{{ task.attachment.url }}" target="_blank" rel="noopener"><i class="bi bi-paperclip me-1"></i>Attachment</a>{% endif %}
+          </div>
+        </div>
+        <span class="pill {% if task.status == 'completed' %}pill-ok{% elif task.status == 'pending' %}pill-warn{% else %}pill-info{% endif %}">{{ task.get_status_display }}</span>
+      </div>
+      <form method="post" action="{% url 'maintenance_update' task.pk %}" class="row g-2 align-items-end border-top mt-3 pt-3">
+        {% csrf_token %}
+        <div class="col-12 col-md-3"><label class="form-label small" for="status-{{ task.pk }}">Status</label><select class="form-select" id="status-{{ task.pk }}" name="status"><option value="pending" {% if task.status == 'pending' %}selected{% endif %}>Pending</option><option value="assigned" {% if task.status == 'assigned' %}selected{% endif %}>Approved</option><option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In progress</option><option value="completed" {% if task.status == 'completed' %}selected{% endif %}>Completed</option><option value="rejected" {% if task.status == 'rejected' %}selected{% endif %}>Rejected</option></select></div>
+        <div class="col-12 col-md-3"><label class="form-label small" for="assigned-{{ task.pk }}">Assigned staff member</label><input class="form-control" id="assigned-{{ task.pk }}" name="assigned_to" maxlength="120" value="{{ task.assigned_to }}"></div>
+        <div class="col-12 col-md-2"><label class="form-label small" for="due-{{ task.pk }}">Due date</label><input class="form-control" type="date" id="due-{{ task.pk }}" name="due_date" value="{{ task.due_date|date:'Y-m-d' }}"></div>
+        <div class="col-12 col-md-4"><label class="form-label small" for="resolution-{{ task.pk }}">Resolution / work note</label><input class="form-control" id="resolution-{{ task.pk }}" name="resolution" value="{{ task.resolution }}"></div>
+        <div class="col-12 text-end"><button class="btn btn-sm btn-primary" type="submit">Save maintenance update</button></div>
+      </form>
+    </article>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="card p-5 text-center"><i class="bi bi-tools fs-1 text-primary"></i><h2 class="h5 mt-2">No maintenance requests</h2><p class="text-muted mb-0">Requests submitted by room accounts will appear here for assignment.</p></div></div>
+  {% endfor %}
+</div>
+{% endblock %}

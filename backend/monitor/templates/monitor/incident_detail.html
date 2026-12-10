@@ -1,0 +1,91 @@
+{% extends 'monitor/base.html' %}
+{% block title %}{{ incident.code }}{% endblock %}
+{% block heading %}{{ incident.code }} · {{ incident.problem|truncatechars:70 }}{% endblock %}
+
+{% block content %}
+<a class="small" href="{% url 'incidents' %}">← All incidents</a>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-lg-7">
+    <div class="card p-3 h-100">
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <span class="pill {% if incident.severity == 'critical' %}pill-crit{% else %}pill-warn{% endif %}">{{ incident.get_severity_display }}</span>
+        <span class="pill {% if incident.status == 'resolved' %}pill-ok{% elif incident.status == 'open' %}pill-crit{% else %}pill-info{% endif %}">{{ incident.get_status_display }}</span>
+        <span class="pill pill-info">{{ incident.get_category_display }}</span>
+        {% if incident.resolved_automatically %}<span class="small text-muted">closed automatically when the room returned to normal</span>{% endif %}
+        {% if incident.source == 'simulator' %}<span class="badge bg-info text-dark">Simulated data</span>{% elif incident.source == 'manual' %}<span class="badge bg-light text-dark border">Raised by hand</span>{% else %}<span class="badge bg-light text-dark border">Real sensor data</span>{% endif %}
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-5">Laboratory</dt><dd class="col-7">{{ incident.classroom.name }} ({{ incident.classroom.code }})</dd>
+        <dt class="col-5">Responsible person</dt><dd class="col-7">{% if incident.responsible %}{{ incident.responsible }}{% else %}<span class="text-muted">not assigned</span>{% endif %}</dd>
+        {% if incident.device %}<dt class="col-5">IoT device</dt><dd class="col-7">{{ incident.device.device_id }}{% if incident.device.ssid %} · {{ incident.device.ssid }}{% endif %}</dd>{% endif %}
+        {% if incident.sensor_name %}<dt class="col-5">Sensor</dt><dd class="col-7">{{ incident.sensor_name }}</dd>{% endif %}
+        <dt class="col-5">Problem</dt><dd class="col-7">{{ incident.problem }}</dd>
+        {% if incident.actual_value is not None %}
+          <dt class="col-5">Attachment</dt><dd class="col-7">{% if incident.attachment %}<a href="{{ incident.attachment.url }}" target="_blank" rel="noopener">Open attachment</a>{% else %}None{% endif %}</dd>
+          <dt class="col-5">Actual measurement</dt><dd class="col-7">{{ incident.actual_value|floatformat:1 }} {{ incident.unit }}</dd>
+          <dt class="col-5">Expected range</dt><dd class="col-7">{{ incident.expected_min|floatformat:"-1" }} – {{ incident.expected_max|floatformat:"-1" }} {{ incident.unit }}</dd>
+        {% endif %}
+        <dt class="col-5">Detected</dt><dd class="col-7">{{ incident.detected_at|date:"d M Y H:i:s" }}</dd>
+        <dt class="col-5">Last seen</dt><dd class="col-7">{{ incident.last_seen_at|date:"d M Y H:i:s" }}</dd>
+        {% if incident.escalated_at %}<dt class="col-5">Escalated to critical</dt><dd class="col-7">{{ incident.escalated_at|date:"d M Y H:i:s" }}</dd>{% endif %}
+        <dt class="col-5">Raised by</dt><dd class="col-7">{% if incident.issued_by %}{{ incident.issued_by }}{% else %}<span class="text-muted">automatic detection</span>{% endif %}</dd>
+        <dt class="col-5">Acknowledged</dt><dd class="col-7">{% if incident.acknowledged_at %}{{ incident.acknowledged_at|date:"d M Y H:i:s" }} by {{ incident.acknowledged_by|default:"(deleted user)" }}{% else %}not yet{% endif %}</dd>
+        <dt class="col-5">Responding</dt><dd class="col-7">{% if incident.responded_at %}{{ incident.responded_at|date:"d M Y H:i:s" }} by {{ incident.responded_by|default:"(deleted user)" }}{% else %}not yet{% endif %}</dd>
+        <dt class="col-5">Resolved</dt><dd class="col-7">{% if incident.resolved_at %}{{ incident.resolved_at|date:"d M Y H:i:s" }}{% if incident.resolved_by %} by {{ incident.resolved_by }}{% endif %}{% else %}not yet{% endif %}</dd>
+        <dt class="col-5">Duration</dt><dd class="col-7">{{ incident.duration_text }}{% if not incident.resolved_at %} so far{% endif %}</dd>
+        <dt class="col-5">Resolution note</dt><dd class="col-7">{{ incident.resolution_note|default:"—"|linebreaksbr }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card p-3 mb-3">
+      <h2 class="card-title"><i class="bi bi-person-check me-1 text-primary"></i>Response</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+          {{ form.notes }}
+          {% for e in form.notes.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label small mb-1" for="{{ form.resolution_note.id_for_label }}">{{ form.resolution_note.label }}</label>
+          {{ form.resolution_note }}
+          {% for e in form.resolution_note.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          {% if incident.status != 'resolved' %}
+          <button class="btn btn-outline-secondary btn-sm" type="submit" name="action" value="acknowledge"><i class="bi bi-check2 me-1"></i>Acknowledge</button>
+          <button class="btn btn-outline-primary btn-sm" type="submit" name="action" value="respond"><i class="bi bi-person-walking me-1"></i>I am responding</button>
+          {% endif %}
+          <button class="btn btn-outline-primary btn-sm" type="submit" name="action" value="investigate"><i class="bi bi-journal-text me-1"></i>Save notes</button>
+          {% if incident.status != 'resolved' %}
+          <button class="btn btn-success btn-sm" type="submit" name="action" value="resolve"><i class="bi bi-check-circle me-1"></i>Resolve</button>
+          {% endif %}
+        </div>
+      </form>
+      {% if incident.notes %}
+      <div class="small mt-3">
+        <div class="fw-semibold mb-1">Investigation log</div>
+        <div class="border rounded p-2" style="white-space:pre-line;background:var(--bg)">{{ incident.notes }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card p-3">
+      <h2 class="card-title"><i class="bi bi-clock-history me-1 text-secondary"></i>Audit trail</h2>
+      {% if history %}
+      <ul class="list-unstyled small mb-0">
+        {% for entry in history %}
+        <li class="py-1 border-bottom"><span class="text-muted">{{ entry.created_at|date:"d M Y H:i" }}</span> · <b>{{ entry.user|default:"system" }}</b> · {{ entry.action }}{% if entry.detail %}<div class="small text-muted">{{ entry.detail|truncatechars:200 }}</div>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="small text-muted">No actions yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

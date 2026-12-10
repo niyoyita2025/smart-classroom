@@ -1,0 +1,56 @@
+{% extends 'monitor/base.html' %}
+{% load monitor_extras %}
+{% block title %}History{% endblock %}
+{% block heading %}Reading history{% endblock %}
+
+{% block extra_filters %}
+  <input type="date" name="date" value="{{ date }}" class="form-control form-control-sm" onchange="this.form.submit()">
+  <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">All statuses</option>
+    <option value="Good" {% if status == 'Good' %}selected{% endif %}>Good</option>
+    <option value="Moderate" {% if status == 'Moderate' %}selected{% endif %}>Moderate</option>
+    <option value="Poor" {% if status == 'Poor' %}selected{% endif %}>Poor</option>
+  </select>
+{% endblock %}
+
+{% block content %}
+<div class="card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="small-muted">{{ page.paginator.count }} readings</div>
+    <a class="btn btn-sm btn-outline-success" href="?{{ query }}{% if query %}&amp;{% endif %}format=csv"><i class="bi bi-download me-1"></i>Download CSV</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light">
+        <tr><th>Time</th><th>Room</th><th>Temp (°C)</th><th>Humidity (%)</th><th>Light (lux)</th>
+            <th>Noise (dB)</th><th>CO₂ (ppm)</th><th>PM2.5</th><th>VOC</th><th>People</th>
+            <th>Score</th><th>Rules</th><th>ML</th><th>Anomaly</th><th>Source</th></tr>
+      </thead>
+      <tbody>
+      {% for r in page %}
+        <tr>
+          <td class="text-nowrap">{{ r.timestamp|date:"D d M, H:i" }}</td>
+          <td class="text-nowrap">{{ r.classroom.code }}</td>
+          <td>{{ r.temperature|floatformat:1 }}</td>
+          <td>{{ r.humidity|floatformat:1 }}</td>
+          <td>{{ r.light|floatformat:0 }}</td>
+          <td>{{ r.noise|floatformat:1 }}</td>
+          <td>{{ r.air_quality|floatformat:0 }}</td>
+          <td>{{ r.pm25|floatformat:0|default:"–" }}</td>
+          <td>{{ r.voc_index|floatformat:0|default:"–" }}</td>
+          <td>{% if r.occupied is None %}–{% elif r.occupied %}<i class="bi bi-person-fill" title="Occupied"></i>{% else %}<span class="text-muted">Empty</span>{% endif %}</td>
+          <td>{{ r.comfort_score }}</td>
+          <td><span class="badge bg-{{ r.rule_status|status_color }}">{{ r.rule_status }}</span></td>
+          <td>{% if r.ml_status %}<span class="badge bg-{{ r.ml_status|status_color }}">{{ r.ml_status }}</span>{% else %}–{% endif %}</td>
+          <td>{% if r.is_anomaly %}<span class="badge bg-danger" title="score {{ r.anomaly_score }}">Unusual</span>{% else %}<span class="small-muted">–</span>{% endif %}</td>
+          <td class="small-muted">{{ r.get_source_display }}{% if r.buffered %} <i class="bi bi-cloud-upload" title="Re-sent after Wi-Fi outage"></i>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="15"class="text-center text-muted py-4">No readings match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'monitor/_pagination.html' %}
+</div>
+{% endblock %}

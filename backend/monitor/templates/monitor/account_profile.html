@@ -1,0 +1,66 @@
+{% extends 'monitor/base.html' %}
+{% block title %}My profile{% endblock %}
+{% block heading %}My profile{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Your personal details, contact information and sign-in security.</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-lg-4">
+    <section class="card p-4 text-center h-100" aria-label="Profile summary">
+      {% if profile.photo %}
+        <img src="{{ profile.photo.url }}" alt="Profile picture" class="rounded-circle mb-3" style="width:120px;height:120px;object-fit:cover">
+      {% else %}
+        <span class="avatar mb-3 mx-auto" style="width:120px;height:120px;font-size:2.4rem;display:grid;place-items:center" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+      {% endif %}
+      <h2 class="h5 mb-1">{% firstof user.get_full_name user.get_username %}</h2>
+      <div class="small-muted mb-2">{{ role }}</div>
+      <a class="btn btn-sm btn-outline-primary mb-3" href="#edit-profile"><i class="bi bi-camera me-1"></i>Change photo</a>
+      <dl class="text-start small mb-0">
+        <dt>Username</dt><dd>{{ user.get_username }}</dd>
+        <dt>Email</dt><dd>{{ user.email|default:"Not set" }}</dd>
+        <dt>Phone</dt><dd>{{ profile.phone|default:"Not set" }}</dd>
+        <dt>Assigned room</dt><dd>{% if room_account %}{{ room_account.classroom.code }} · {{ room_account.classroom.name }}{% else %}All rooms (administrator){% endif %}</dd>
+        <dt>Role</dt><dd>{{ role }}</dd>
+        <dt>Account status</dt>
+        <dd>{% if user.is_active %}<span class="pill pill-ok">Active</span>{% else %}<span class="pill pill-off">Disabled</span>{% endif %}
+            {% if room_account %}{% if room_account.active %}<span class="pill pill-ok ms-1">Room access on</span>{% else %}<span class="pill pill-off ms-1">Room access off</span>{% endif %}{% endif %}</dd>
+      </dl>
+    </section>
+  </div>
+
+  <div class="col-12 col-lg-8">
+    <section class="card p-4 mb-3" id="edit-profile">
+      <h2 class="card-title">Edit profile</h2>
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+          {% for field in form %}
+            <div class="{% if field.name == 'photo' or field.name == 'remove_photo' %}col-12{% else %}col-md-6{% endif %}">
+              {% if field.field.widget.input_type == 'checkbox' %}
+                <div class="form-check">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+              {% else %}
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              {% endif %}
+              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+        <button class="btn btn-primary mt-3" type="submit"><i class="bi bi-check-lg me-1"></i>Save profile</button>
+      </form>
+    </section>
+
+    <section class="card p-4">
+      <h2 class="card-title">Security</h2>
+      <p class="small-muted">Change the password you use to sign in. You stay signed in on this browser after the change.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" href="{% url 'account_password' %}"><i class="bi bi-key me-1"></i>Change password</a>
+        <form method="post" action="{% url 'logout' %}" class="m-0">
+          {% csrf_token %}
+          <button class="btn btn-outline-danger" type="submit"><i class="bi bi-box-arrow-right me-1"></i>Sign out</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Room management{% endblock %}
+{% block heading %}Room management{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Manage room records, dedicated logins, and access status.</p>{% endblock %}
+{% block actions %}<a class="btn btn-primary btn-sm" href="{% url 'room_account_create' %}"><i class="bi bi-plus-lg me-1"></i>Create room and account</a>{% endblock %}
+
+{% block content %}
+<div class="card p-0">
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Room</th><th>Department</th><th>Condition</th><th>Responsible staff</th><th>Room login</th><th>Created</th><th>Access</th><th></th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><div class="fw-semibold">{{ row.room.name }}</div><div class="small-muted">{{ row.room.code }}{% if row.room.building %} · {{ row.room.building }}{% endif %}</div></td>
+          <td>{{ row.room.department|default:"—" }}</td>
+          <td><span class="pill pill-{% if row.status == 'normal' %}ok{% elif row.status == 'warning' %}warn{% elif row.status == 'critical' %}crit{% else %}off{% endif %}">{{ row.status_label }}</span></td>
+          <td>{{ row.room.responsible.name|default:"—" }}</td>
+          <td>{% if row.account %}<span class="fw-semibold">{{ row.account.user.get_username }}</span>{% else %}<span class="text-muted">Not assigned</span>{% endif %}</td>
+          <td class="small">{% if row.account %}{{ row.account.created_at|date:"d M Y" }}{% else %}—{% endif %}</td>
+          <td>{% if row.account %}<span class="pill {% if row.account.active %}pill-ok{% else %}pill-off{% endif %}">{% if row.account.active %}Active{% else %}Disabled{% endif %}</span>{% else %}<span class="pill pill-off">No account</span>{% endif %}</td>
+          <td class="text-nowrap text-end">{% if row.account %}<a class="btn btn-sm btn-outline-primary" href="{% url 'room_account_edit' row.account.pk %}">Manage</a>{% else %}<a class="btn btn-sm btn-outline-primary" href="{% url 'room_account_assign' row.room.pk %}">Assign login</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center"><i class="bi bi-door-open fs-1 text-primary"></i><h2 class="h5 mt-2">No rooms registered</h2><p class="text-muted">Create a room and its dedicated login to get started.</p><a class="btn btn-primary" href="{% url 'room_account_create' %}">Create first room</a></div>
+  {% endif %}
+</div>
+{% endblock %}

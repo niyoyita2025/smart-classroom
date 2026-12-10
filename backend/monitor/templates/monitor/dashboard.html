@@ -1,0 +1,949 @@
+{% extends 'monitor/base.html' %}
+{% load monitor_extras %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Live classroom dashboard{% endblock %}
+
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+{% endblock %}
+
+{% block content %}
+<div class="dash">
+{% if not classroom %}
+  <div class="card p-4">
+    <h2 class="h5">No classrooms yet</h2>
+    <p class="mb-0">Run <code>python manage.py setup_demo</code>, then start the ESP32 simulation or <code>python tools/simulate_esp32.py</code>.</p>
+  </div>
+{% else %}
+
+<!-- Live header (like the classroom display screen) -->
+<div class="hero card mb-3 text-white">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="hero-logo">{% if site.logo %}<img src="{{ site.logo.url }}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">{% else %}UR{% endif %}</div>
+      <div>
+        <div class="fs-5 fw-semibold">{{ site.project_name }}</div>
+        <div class="small opacity-75 fst-italic">Monitor • Analyze • Improve</div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" id="sound-toggle" class="btn btn-sm btn-outline-light" title="Beep when a reading goes outside its limits. Browsers allow sound after one click on the page."></button>
+      <span id="live-badge" class="live-badge stale"><span class="dot"></span><span id="live-text">Connecting…</span></span>
+    </div>
+  </div>
+</div>
+
+<!-- Threshold alert: names the parameter(s) outside their configured range -->
+<div id="alert-banner" class="alert alert-danger d-none mb-3" role="alert">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <div>
+      <div class="fw-semibold"><i class="bi bi-megaphone-fill me-1"></i>Outside the configured limits</div>
+      <ul id="alert-banner-list" class="mb-0 mt-1 ps-3"></ul>
+    </div>
+    <button type="button" class="btn-close" id="alert-banner-close" aria-label="Hide alert"></button>
+  </div>
+</div>
+
+<div class="row g-3 mb-3 admin-dashboard-stats" id="fleet-overview">
+  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-blue"><i class="bi bi-building"></i></span><div><div class="stat-value">{{ overview.rooms_total }}</div><div class="stat-label">Total rooms</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-teal"><i class="bi bi-broadcast"></i></span><div><div class="stat-value">{{ overview.rooms_active }}</div><div class="stat-label">Active rooms</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-green"><i class="bi bi-check-circle"></i></span><div><div class="stat-value">{{ overview.status_counts.normal }}</div><div class="stat-label">Normal</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-amber"><i class="bi bi-exclamation-triangle"></i></span><div><div class="stat-value">{{ overview.status_counts.warning }}</div><div class="stat-label">Warnings</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-red"><i class="bi bi-exclamation-octagon"></i></span><div><div class="stat-value">{{ overview.status_counts.critical }}</div><div class="stat-label">Critical</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-grey"><i class="bi bi-wifi-off"></i></span><div><div class="stat-value">{{ overview.rooms_offline }}</div><div class="stat-label">Offline rooms</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-4">
+    <section class="card p-3 h-100 admin-status-card">
+      <h2 class="card-title"><i class="bi bi-pie-chart me-1 text-primary"></i>Laboratory rooms overview</h2>
+      <div class="admin-status-chart"><canvas id="room-status-chart" aria-label="Rooms by status"></canvas></div>
+      <div class="admin-status-legend">
+        <span><i class="status-swatch status-normal"></i>Normal <b>{{ overview.status_counts.normal }}</b></span>
+        <span><i class="status-swatch status-warning"></i>Warning <b>{{ overview.status_counts.warning }}</b></span>
+        <span><i class="status-swatch status-critical"></i>Critical <b>{{ overview.status_counts.critical }}</b></span>
+        <span><i class="status-swatch status-empty"></i>No data <b>{{ overview.status_counts.no_data }}</b></span>
+      </div>
+    </section>
+  </div>
+  <div class="col-12 col-lg-4">
+    <section class="card p-3 h-100">
+      <h2 class="card-title"><i class="bi bi-graph-up me-1 text-primary"></i>Room performance · last 7 days</h2>
+      <div style="height:230px"><canvas id="performance-chart" aria-label="Rooms by status over the last 7 days"></canvas></div>
+      {{ overview.performance|json_script:"performance-data" }}
+    </section>
+  </div>
+  <div class="col-12 col-lg-4">
+    <section class="card p-3 h-100 admin-alert-card">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="card-title mb-0"><i class="bi bi-bell me-1 text-danger"></i>Recent alerts</h2>
+        <a class="small" href="{% url 'incidents' %}">View all →</a>
+      </div>
+      {% for inc in overview.recent_incidents %}
+        <div class="d-flex justify-content-between align-items-start gap-2 py-2 border-top">
+          <div>
+            <span class="pill {% if inc.severity == 'critical' %}pill-crit{% else %}pill-warn{% endif %}">{{ inc.get_severity_display }}</span>
+            <span class="fw-semibold ms-1">{{ inc.problem }}</span>
+            <div class="small-muted mt-1">{{ inc.classroom.code }} · {{ inc.detected_at|date:"d M Y, H:i" }}</div>
+          </div>
+          <a class="small text-nowrap" href="{% url 'incident_detail' inc.code %}">Review</a>
+        </div>
+      {% empty %}<div class="small-muted border-top pt-3">No incidents have been reported.</div>{% endfor %}
+      <div class="admin-activity border-top mt-2 pt-2">
+        <div class="small fw-semibold mb-1">Latest room activity</div>
+        {% for activity in overview.recent_activities|slice:":2" %}
+          <div class="d-flex justify-content-between gap-2 small py-1">
+            <span><strong>{{ activity.classroom.code }}</strong> · {{ activity.message|truncatechars:72 }}</span>
+            <span class="small-muted text-nowrap">{{ activity.created_at|timesince }} ago</span>
+          </div>
+        {% empty %}<span class="small-muted">No room updates yet.</span>{% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 {% if user.is_staff %}col-xl-9{% else %}col-xl-12{% endif %}">
+    <section class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="card-title mb-0"><i class="bi bi-buildings me-1 text-primary"></i>All laboratories</h2>
+        {% if user.is_staff %}<a class="btn btn-sm btn-primary" href="{% url 'room_management' %}"><i class="bi bi-plus-lg me-1"></i>Manage rooms</a>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>#</th><th>Room name</th><th>Room ID</th><th>Assigned staff</th><th>Room account</th><th>Status</th><th>Last update</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for row in overview.rows %}
+              <tr>
+                <td class="small-muted">{{ forloop.counter }}</td>
+                <td class="fw-semibold">{{ row.room.name }}</td>
+                <td>{{ row.room.code }}</td>
+                <td>{% if row.room.responsible %}{{ row.room.responsible.name }}{% else %}<span class="small-muted">Not assigned</span>{% endif %}</td>
+                <td>{% if row.room.room_account %}{{ row.room.room_account.user.get_username }}{% if not row.room.room_account.active %} <span class="small-muted">(disabled)</span>{% endif %}{% else %}<span class="small-muted">No account</span>{% endif %}</td>
+                <td><span class="pill {% if row.status == 'normal' %}pill-ok{% elif row.status == 'warning' %}pill-warn{% elif row.status == 'critical' %}pill-crit{% else %}pill-off{% endif %}">{{ row.status_label }}</span></td>
+                <td>{% if row.latest %}{{ row.latest.timestamp|date:"d M Y, H:i" }}{% else %}<span class="small-muted">No readings</span>{% endif %}</td>
+                <td class="text-nowrap">
+                  <a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}?room={{ row.room.code|urlencode }}">View</a>
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'reports' %}?room={{ row.room.code|urlencode }}">Reports</a>
+                  {% if row.room.room_account %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'room_account_edit' row.room.room_account.pk %}">Edit / account</a>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'room_account_assign' row.room.pk %}">Create account</a>{% endif %}
+                </td>
+              </tr>
+            {% empty %}<tr><td colspan="8" class="text-center small-muted py-4">No laboratories have been added yet.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  {% if user.is_staff %}
+  <div class="col-12 col-xl-3">
+    <section class="card p-3 h-100 admin-quick-actions">
+      <h2 class="card-title"><i class="bi bi-lightning-charge-fill me-1 text-success"></i>Quick actions</h2>
+      <a class="btn btn-light text-start" href="{% url 'reports' %}"><i class="bi bi-file-earmark-bar-graph text-primary me-2"></i>Generate report</a>
+      <a class="btn btn-light text-start" href="{% url 'room_account_create' %}"><i class="bi bi-person-plus text-primary me-2"></i>Create room account</a>
+      <a class="btn btn-light text-start" href="{% url 'maintenance' %}"><i class="bi bi-tools text-primary me-2"></i>Book maintenance</a>
+      <a class="btn btn-light text-start" href="{% url 'devices' %}"><i class="bi bi-cpu text-primary me-2"></i>Manage equipment</a>
+    </section>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Incidents: one entry per problem, opened, escalated and closed automatically -->
+<div class="card p-3 mb-3" id="incident-panel">
+  <div class="d-flex justify-content-between align-items-center">
+    <h2 class="h6 mb-0"><i class="bi bi-journal-exclamation text-danger me-1"></i>Open incidents <span class="badge bg-secondary" id="incident-count">0</span></h2>
+    {% if user.is_staff %}<a class="small" href="{% url 'incidents' %}?room={{ classroom.code }}">All incidents →</a>{% endif %}
+  </div>
+  <div id="incident-list" class="mt-1"></div>
+</div>
+
+<div class="row g-3 mb-3" id="kpis">
+  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-thermometer-half text-danger"></i><div class="kpi-val"><span id="kpi-temperature">--</span> °C</div><div class="small-muted">Temperature</div></div></div>
+  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-droplet-fill text-primary"></i><div class="kpi-val"><span id="kpi-humidity">--</span> %</div><div class="small-muted">Humidity</div></div></div>
+  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-sun-fill text-warning"></i><div class="kpi-val"><span id="kpi-light">--</span> lux</div><div class="small-muted">Light</div></div></div>
+  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-soundwave text-primary"></i><div class="kpi-val"><span id="kpi-noise">--</span> dB</div><div class="small-muted">Noise</div></div></div>
+  <div class="col-12 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-leaf-fill text-success" id="kpi-aq-icon"></i><div class="kpi-val" id="kpi-air">--</div><div class="small-muted">Air Quality</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-8">
+    <div class="card p-3 h-100">
+      <h2 class="h6 mb-2">Environmental Trends</h2>
+      <div style="height:240px"><canvas id="env-trend"></canvas></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card p-3 h-100">
+      <h2 class="h6 mb-0 pb-2 border-bottom">AI Recommendation</h2>
+      <div class="text-center d-flex flex-column justify-content-center flex-grow-1 py-3">
+        <div class="d-flex align-items-center justify-content-center gap-2">
+          <i id="verdict-icon" class="bi bi-hourglass-split fs-2 text-secondary"></i>
+          <span id="verdict-title" class="fs-5 fw-semibold">Waiting for the detector…</span>
+        </div>
+        <div id="verdict-text" class="small-muted mt-1"></div>
+        <div id="verdict-face" class="verdict-face mt-2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="new-toast" class="toast align-items-center text-bg-primary border-0" role="status" aria-live="polite">
+    <div class="d-flex"><div class="toast-body" id="new-toast-body">New reading received</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>
+  </div>
+</div>
+
+<div class="d-flex align-items-center gap-2 mb-3 small-muted">
+  <span id="live-dot" class="live-dot stale"></span>
+  <span id="last-update">{% if latest %}Last reading: {{ latest.timestamp|slice:":19"|cut:"T" }}{% else %}Waiting for the first reading…{% endif %}</span>
+  <span class="ms-2" id="source-label"></span>
+</div>
+
+<div class="row g-3">
+  <!-- Comfort score -->
+  <div class="col-12 col-lg-3">
+    <div class="card h-100 p-3 text-center">
+      <div class="small-muted mb-2">Classroom comfort score</div>
+      <div id="score-ring" class="score-ring bg-light">--</div>
+      <div class="mt-3">
+        <div class="small-muted">Rules-based status</div>
+        <span id="rule-status" class="badge fs-6 bg-secondary">--</span>
+      </div>
+      <div class="mt-2">
+        <div class="small-muted">Machine-learning prediction</div>
+        <span id="ml-status" class="badge fs-6 bg-secondary">--</span>
+        <div id="ml-conf" class="small-muted"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sensor cards: 7 measurements + presence -->
+  <div class="col-12 col-lg-9">
+    <div class="row g-3">
+      {% for p in parameters %}
+      {% with t=thresholds|get_item:p %}
+      <div class="col-6 col-md-4 col-xl-3">
+        <div class="card sensor-card h-100 p-3 border-top border-4 border-secondary" id="card-{{ p }}">
+          <div class="d-flex align-items-center justify-content-between">
+            <div class="icon bg-primary-subtle text-primary">
+              {% if p == 'temperature' %}<i class="bi bi-thermometer-half"></i>
+              {% elif p == 'humidity' %}<i class="bi bi-droplet-half"></i>
+              {% elif p == 'light' %}<i class="bi bi-lightbulb"></i>
+              {% elif p == 'noise' %}<i class="bi bi-volume-up"></i>
+              {% elif p == 'pm25' %}<i class="bi bi-cloud-haze2"></i>
+              {% elif p == 'voc_index' %}<i class="bi bi-cloud-fog2"></i>
+              {% else %}<i class="bi bi-wind"></i>{% endif %}
+            </div>
+            <span class="badge bg-secondary" id="badge-{{ p }}">--</span>
+          </div>
+          <div class="mt-2 small-muted">{{ labels|get_item:p }} <span class="text-body-tertiary">· {{ sensor_names|get_item:p }}</span></div>
+          <div><span class="sensor-value" id="val-{{ p }}">--</span> <span class="text-muted">{{ t.unit }}</span></div>
+          <div class="small-muted">Ideal: {{ t.ideal_min|floatformat:"0" }}–{{ t.ideal_max|floatformat:"0" }} {{ t.unit }}</div>
+        </div>
+      </div>
+      {% endwith %}
+      {% endfor %}
+      <div class="col-6 col-md-4 col-xl-3">
+        <div class="card sensor-card h-100 p-3 border-top border-4 border-secondary" id="card-occupied">
+          <div class="d-flex align-items-center justify-content-between">
+            <div class="icon bg-primary-subtle text-primary"><i class="bi bi-people"></i></div>
+            <span class="badge bg-secondary" id="badge-occupied">--</span>
+          </div>
+          <div class="mt-2 small-muted">People present <span class="text-body-tertiary">· LD2410 radar</span></div>
+          <div><span class="sensor-value" id="val-occupied">--</span></div>
+          <div class="small-muted">Used for energy-saving tips</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mt-0">
+      <div class="col-12 col-md-7">
+        <div class="card h-100 p-3">
+          <h2 class="h6"><i class="bi bi-stars text-primary me-1"></i>AI recommendations</h2>
+          <ul id="recommendations" class="mb-0 ps-3"><li class="text-muted">Waiting for data…</li></ul>
+        </div>
+      </div>
+      <div class="col-12 col-md-5">
+        <div class="card h-100 p-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <h2 class="h6 mb-0"><i class="bi bi-bell text-danger me-1"></i>Open alerts</h2>
+            <span class="badge bg-danger" id="alert-count">{{ alerts|length }}</span>
+          </div>
+          <ul class="list-unstyled mt-2 mb-2 small">
+            {% for a in alerts %}
+              <li class="py-1 border-bottom"><span class="badge bg-{{ a.level|status_color }} me-1">{{ a.get_level_display }}</span>{{ a.message }}
+                <div class="small-muted">{{ a.created_at|timesince }} ago</div></li>
+            {% empty %}<li class="text-muted">No open alerts.</li>{% endfor %}
+          </ul>
+          <a href="{% url 'alerts' %}?room={{ classroom.code }}" class="small">See all alerts →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI summary -->
+  <div class="col-12">
+    <div class="card p-3 ai-summary">
+      <div class="d-flex gap-3 align-items-start">
+        <div class="icon-lg"><i class="bi bi-robot"></i></div>
+        <div>
+          <div class="small-muted text-uppercase fw-semibold" style="letter-spacing:.5px">AI assistant summary</div>
+          <div id="ai-summary" class="fs-6">Waiting for data…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ML explanation -->
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="card h-100 p-3">
+      <h2 class="h6"><i class="bi bi-diagram-3 text-primary me-1"></i>Why this prediction? <span class="badge text-bg-light">Explainable AI</span></h2>
+      <div class="small-muted mb-2">Predicted comfort index: <b id="comfort-index">--</b>/100. Bars show how many points the room would gain if that sensor were normal.</div>
+      <div id="factors"><div class="text-muted small">No model loaded.</div></div>
+    </div>
+  </div>
+
+  <!-- Forecast -->
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="card h-100 p-3">
+      <h2 class="h6"><i class="bi bi-graph-up-arrow text-primary me-1"></i>Forecast <span class="badge text-bg-light" id="fc-horizon">+30 min</span></h2>
+      <div id="forecast"><div class="text-muted small">Forecast model not trained.</div></div>
+      <div id="predictions" class="mt-2"></div>
+    </div>
+  </div>
+
+  <!-- Anomaly + sensor health -->
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="card h-100 p-3">
+      <h2 class="h6"><i class="bi bi-shield-check text-primary me-1"></i>Anomaly &amp; sensor health</h2>
+      <div class="d-flex align-items-center gap-2">
+        <span id="anomaly-badge" class="badge bg-secondary fs-6">--</span>
+        <span class="small-muted">Isolation Forest score <b id="anomaly-score">--</b></span>
+      </div>
+      <div class="progress mt-2" style="height:8px" title="Below the middle = normal, above = unusual">
+        <div id="anomaly-bar" class="progress-bar" style="width:0%"></div>
+      </div>
+      <ul id="health" class="list-unstyled small mt-2 mb-0"></ul>
+    </div>
+  </div>
+
+  <!-- IoT device + actuators -->
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="card h-100 p-3">
+      <h2 class="h6"><i class="bi bi-cpu text-primary me-1"></i>IoT node &amp; smart control</h2>
+      <div id="device" class="small mb-2"><span class="text-muted">No device registered yet.</span></div>
+      {% if user.is_staff %}
+      {% csrf_token %}
+      <div class="d-flex align-items-center justify-content-between py-1">
+        <div><i class="bi bi-sliders me-1"></i>Room mode <span class="badge bg-secondary ms-1" id="room-mode">--</span></div>
+        <div class="btn-group btn-group-sm" role="group" data-actuator="all" title="Automatic: the AI controls every device. Manual: you control each device below.">
+          <button type="button" class="btn btn-outline-primary" data-mode="auto">Automatic</button>
+          <button type="button" class="btn btn-outline-primary" data-mode="manual">Manual</button>
+        </div>
+      </div>
+      {% for act, icon, label in actuators %}
+      <div class="d-flex align-items-center justify-content-between py-1 border-top">
+        <div><i class="bi {{ icon }} me-1"></i>{{ label }} <span class="badge bg-secondary ms-1" id="state-{{ act }}">--</span></div>
+        <div class="btn-group btn-group-sm" role="group" data-actuator="{{ act }}">
+          {% for value, text in modes %}<button type="button" class="btn btn-outline-primary" data-mode="{{ value }}">{{ value|title }}</button>{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      <div class="d-flex align-items-center justify-content-between py-1 border-top">
+        <div><i class="bi bi-megaphone me-1"></i>Alarm buzzer <span class="badge bg-secondary ms-1" id="state-alarm">--</span></div>
+        <span class="small-muted">automatic</span>
+      </div>
+      {% else %}
+      <div class="small-muted border-top pt-2">Actuator controls are available to laboratory administrators.</div>
+      <span class="badge bg-secondary ms-1" id="room-mode">--</span>
+      {% for act, icon, label in actuators %}<span class="badge bg-secondary ms-1" id="state-{{ act }}">--</span>{% endfor %}
+      <span class="badge bg-secondary ms-1" id="state-alarm">--</span>
+      {% endif %}
+      <ul id="action-reasons" class="small-muted ps-3 mb-0 mt-1"></ul>
+    </div>
+  </div>
+
+  <!-- Trend chart -->
+  <div class="col-12">
+    <div class="card p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 mb-0"><i class="bi bi-activity me-1"></i>Recent trend</h2>
+        <div class="btn-group btn-group-sm" role="group" id="chart-buttons">
+          {% for p in parameters %}<button type="button" class="btn btn-outline-primary {% if forloop.first %}active{% endif %}" data-param="{{ p }}">{{ labels|get_item:p }}</button>{% endfor %}
+        </div>
+      </div>
+      <div style="height:300px" class="mt-2"><canvas id="trend"></canvas></div>
+      <div class="small-muted">Dashed lines show the ideal range. Red dots are readings the anomaly detector flagged. Updates automatically the moment the detector sends a new reading.</div>
+    </div>
+  </div>
+
+  {% if can_simulate %}
+  <!-- Simulation: run the whole AI pipeline without hardware (staff only) -->
+  <div class="col-12">
+    <div class="card p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h2 class="h6 mb-0"><i class="bi bi-play-circle me-1"></i>Simulation</h2>
+        <span class="small-muted">Each click sends one simulated reading through the full AI pipeline: limits, device control, alerts and sound.</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for key, label in scenarios %}
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-scenario="{{ key }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+      <div id="sim-status" class="small-muted mt-2" aria-live="polite"></div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{{ thresholds|json_script:"thresholds-data" }}
+{{ latest|json_script:"latest-data" }}
+{{ labels|json_script:"labels-data" }}
+{{ alert_settings|json_script:"alert-settings-data" }}
+{{ open_incidents|json_script:"incidents-data" }}
+{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const roomStatusCanvas = document.getElementById('room-status-chart');
+if (roomStatusCanvas) {
+  new Chart(roomStatusCanvas, {
+    type: 'doughnut',
+    data: {
+      labels: ['Normal', 'Warning', 'Critical', 'No data'],
+      datasets: [{
+        data: [
+          {{ overview.status_counts.normal }},
+          {{ overview.status_counts.warning }},
+          {{ overview.status_counts.critical }},
+          {{ overview.status_counts.no_data }}
+        ],
+        backgroundColor: ['#16a765', '#f59e0b', '#ef4444', '#94a3b8'],
+        borderWidth: 0,
+        hoverOffset: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {legend: {display: false}}
+    }
+  });
+}
+
+const performanceCanvas = document.getElementById('performance-chart');
+if (performanceCanvas) {
+  const week = JSON.parse(document.getElementById('performance-data').textContent);
+  new Chart(performanceCanvas, {
+    type: 'line',
+    data: {
+      labels: week.map((d) => d.day),
+      datasets: [
+        {label: 'Normal', data: week.map((d) => d.normal), borderColor: '#16a765', backgroundColor: '#16a765', tension: .35, pointRadius: 3},
+        {label: 'Warnings', data: week.map((d) => d.warning), borderColor: '#f59e0b', backgroundColor: '#f59e0b', tension: .35, pointRadius: 3},
+        {label: 'Critical', data: week.map((d) => d.critical), borderColor: '#ef4444', backgroundColor: '#ef4444', tension: .35, pointRadius: 3}
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {y: {beginAtZero: true, ticks: {precision: 0}}},
+      plugins: {legend: {position: 'bottom'}}
+    }
+  });
+}
+</script>
+{% if classroom %}
+<script>
+const ROOM = "{{ classroom.code|escapejs }}";
+const ROOM_NAME = "{{ classroom.name|escapejs }}";
+const THRESHOLDS = JSON.parse(document.getElementById('thresholds-data').textContent);
+const LABELS = JSON.parse(document.getElementById('labels-data').textContent);
+const PARAMS = Object.keys(LABELS);
+const COLOR = {good: 'success', warning: 'warning', critical: 'danger', Good: 'success', Moderate: 'warning', Poor: 'danger'};
+const TEXT = {good: 'Good', warning: 'Warning', critical: 'Critical'};
+const RING = {Good: ['#d1e7dd', '#0f5132'], Moderate: ['#fff3cd', '#664d03'], Poor: ['#f8d7da', '#842029']};
+let currentParam = 'temperature';
+let chart;
+
+function setBadge(el, status, text) {
+  el.className = 'badge ' + (el.id.startsWith('badge-') ? '' : 'fs-6 ') + 'bg-' + (COLOR[status] || 'secondary');
+  el.textContent = text;
+}
+
+function render(d) {
+  if (!d) return;
+  const paint = (id, color) => {
+    const card = document.getElementById('card-' + id);
+    card.className = card.className.replace(/border-(secondary|success|warning|danger|info)\b/, 'border-' + color);
+  };
+  for (const p of PARAMS) {
+    const info = d.parameters[p];
+    if (!info) {   // this classroom has no such sensor
+      document.getElementById('val-' + p).textContent = '--';
+      setBadge(document.getElementById('badge-' + p), null, 'No sensor');
+      paint(p, 'secondary');
+      continue;
+    }
+    const digits = ['temperature', 'humidity', 'noise'].includes(p) ? 1 : 0;
+    document.getElementById('val-' + p).textContent = Number(info.value).toFixed(digits);
+    setBadge(document.getElementById('badge-' + p), info.status, TEXT[info.status]);
+    paint(p, COLOR[info.status]);
+  }
+  const occ = document.getElementById('val-occupied');
+  const occBadge = document.getElementById('badge-occupied');
+  if (d.occupied === true) { occ.textContent = 'Yes'; occBadge.className = 'badge bg-info'; occBadge.textContent = 'Occupied'; paint('occupied', 'info'); }
+  else if (d.occupied === false) { occ.textContent = 'No'; occBadge.className = 'badge bg-secondary'; occBadge.textContent = 'Empty'; paint('occupied', 'secondary'); }
+  else { occ.textContent = '--'; setBadge(occBadge, null, 'No sensor'); paint('occupied', 'secondary'); }
+  const ring = document.getElementById('score-ring');
+  ring.textContent = d.comfort_score;
+  const [bg, fg] = RING[d.rule_status] || ['#e9ecef', '#495057'];
+  ring.style.background = bg; ring.style.color = fg;
+  setBadge(document.getElementById('rule-status'), d.rule_status, d.rule_status);
+  if (d.ml_status) {
+    setBadge(document.getElementById('ml-status'), d.ml_status, d.ml_status);
+    document.getElementById('ml-conf').textContent = 'Confidence ' + Math.round(d.ml_confidence * 100) + '%';
+  } else {
+    setBadge(document.getElementById('ml-status'), null, 'Model not trained');
+    document.getElementById('ml-conf').textContent = 'Run: python manage.py train_model';
+  }
+  const list = document.getElementById('recommendations');
+  list.innerHTML = '';
+  const recs = d.recommendations.length ? d.recommendations : ['All conditions are within the ideal range. The classroom is comfortable for learning.'];
+  for (const r of recs) { const li = document.createElement('li'); li.textContent = r; list.appendChild(li); }
+
+  renderAI(d);
+  renderHero(d);
+
+  const t = new Date(d.timestamp);
+  document.getElementById('last-update').textContent = 'Last reading: ' + t.toLocaleString();
+  document.getElementById('source-label').textContent = 'Source: ' + d.source;
+  const fresh = (Date.now() - t.getTime()) < 60000;
+  document.getElementById('live-dot').classList.toggle('stale', !fresh);
+  if (d.open_alerts !== undefined) document.getElementById('alert-count').textContent = d.open_alerts;
+}
+
+// ---------- Header tiles + AI recommendation (top of the screen)
+const AQ_WORD = {good: ['Good', 'text-success', 'bi-leaf-fill'], warning: ['Moderate', 'text-warning', 'bi-cloud-haze2-fill'],
+                 critical: ['Poor', 'text-danger', 'bi-exclamation-triangle-fill']};
+const RANK = {good: 0, warning: 1, critical: 2};
+const VERDICT = {
+  Good: ['Environment is Good!', 'Keep the current conditions.', 'bi-check-circle-fill text-success', '🙂'],
+  Moderate: ['Needs attention', null, 'bi-exclamation-circle-fill text-warning', '😐'],
+  Poor: ['Action needed!', null, 'bi-x-circle-fill text-danger', '☹️'],
+};
+
+function renderHero(d) {
+  const fmt = (p, digits) => d.parameters[p] ? Number(d.parameters[p].value).toFixed(digits) : '--';
+  document.getElementById('kpi-temperature').textContent = fmt('temperature', 1);
+  document.getElementById('kpi-humidity').textContent = fmt('humidity', 0);
+  document.getElementById('kpi-light').textContent = fmt('light', 0);
+  document.getElementById('kpi-noise').textContent = fmt('noise', 0);
+  // Air quality = worst of CO₂, PM2.5 and VOC (whichever sensors are fitted)
+  const aq = ['air_quality', 'pm25', 'voc_index'].map(p => d.parameters[p]).filter(Boolean)
+    .reduce((worst, x) => RANK[x.status] > RANK[worst] ? x.status : worst, 'good');
+  const [word, color, icon] = AQ_WORD[aq];
+  const air = document.getElementById('kpi-air');
+  air.textContent = word; air.className = 'kpi-val ' + color;
+  document.getElementById('kpi-aq-icon').className = 'bi ' + icon + ' ' + color;
+
+  const [title, text, vIcon, face] = VERDICT[d.rule_status] || VERDICT.Moderate;
+  document.getElementById('verdict-icon').className = 'bi fs-2 ' + vIcon;
+  document.getElementById('verdict-title').textContent = title;
+  document.getElementById('verdict-text').textContent = text || d.recommendations[0] || '';
+  document.getElementById('verdict-face').textContent = face;
+}
+
+let envChart;
+async function refreshEnvChart() {
+  try {
+    const res = await fetch('/api/readings/?limit=30&classroom=' + encodeURIComponent(ROOM));
+    const rows = (await res.json()).readings;
+    const labels = rows.map(r => new Date(r.timestamp).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}));
+    const series = [['temperature', 'Temperature', '#dc3545'], ['humidity', 'Humidity', '#0d6efd'], ['noise', 'Noise', '#198754']]
+      .map(([k, label, color]) => ({label, data: rows.map(r => r[k]), borderColor: color, backgroundColor: color,
+                                    tension: .3, borderWidth: 2, pointRadius: 2}));
+    if (!envChart) {
+      envChart = new Chart(document.getElementById('env-trend'), {
+        type: 'line', data: {labels, datasets: series},
+        options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
+                  scales: {x: {ticks: {maxTicksLimit: 6}}}, plugins: {legend: {position: 'top'}}}
+      });
+    } else { envChart.data.labels = labels; envChart.data.datasets = series; envChart.update(); }
+  } catch (e) { console.warn(e); }
+}
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const FC_NAMES = {air_quality: ['CO₂', 'ppm', 0], temperature: ['Temperature', '°C', 1]};
+const ARROW = {rising: 'bi-arrow-up-right text-danger', falling: 'bi-arrow-down-right text-success', steady: 'bi-arrow-right text-secondary'};
+
+function renderAI(d) {
+  const ai = d.ai || {};
+  document.getElementById('ai-summary').textContent = ai.summary || '—';
+
+  // Explainable AI
+  const fbox = document.getElementById('factors');
+  fbox.innerHTML = '';
+  if (ai.explanation) {
+    document.getElementById('comfort-index').textContent = Math.round(ai.explanation.comfort_index);
+    if (!ai.explanation.factors.length) fbox.appendChild(el('div', 'text-success small', 'No sensor is lowering comfort.'));
+    for (const f of ai.explanation.factors) {
+      const row = el('div', 'mb-2');
+      const head = el('div', 'd-flex justify-content-between small');
+      head.append(el('span', '', f.label), el('span', 'fw-semibold', '+' + f.impact.toFixed(0)));
+      const bar = el('div', 'progress'); bar.style.height = '7px';
+      const fill = el('div', 'progress-bar bg-danger'); fill.style.width = Math.min(100, f.impact) + '%';
+      bar.appendChild(fill); row.append(head, bar); fbox.appendChild(row);
+    }
+  } else { document.getElementById('comfort-index').textContent = '--'; fbox.appendChild(el('div', 'text-muted small', 'Run: python manage.py train_model')); }
+
+  // Forecast
+  const fcBox = document.getElementById('forecast');
+  fcBox.innerHTML = '';
+  if (ai.forecast) {
+    document.getElementById('fc-horizon').textContent = '+' + ai.forecast.horizon_min + ' min';
+    for (const [k, f] of Object.entries(ai.forecast.targets)) {
+      const [name, unit, dig] = FC_NAMES[k];
+      const limit = THRESHOLDS[k].ideal_max;
+      const row = el('div', 'd-flex align-items-center justify-content-between py-1 border-bottom');
+      const left = el('div'); left.append(el('div', 'small-muted', name));
+      const nums = el('div', 'fw-semibold');
+      nums.append(document.createTextNode(Number(f.now).toFixed(dig) + ' → '));
+      nums.append(el('span', f.predicted > limit ? 'text-danger' : 'text-success', Number(f.predicted).toFixed(dig) + ' ' + unit));
+      left.append(nums);
+      const right = el('div', 'text-end'); const icon = el('i', 'bi fs-4 ' + ARROW[f.trend]);
+      right.append(icon, el('div', 'small-muted', f.trend));
+      row.append(left, right); fcBox.appendChild(row);
+    }
+  } else fcBox.appendChild(el('div', 'text-muted small', 'Forecast model not trained.'));
+  const pBox = document.getElementById('predictions'); pBox.innerHTML = '';
+  for (const p of (ai.predictions || [])) pBox.appendChild(el('div', 'alert alert-info py-1 px-2 small mb-1', '⚠ ' + p.message));
+
+  // Anomaly
+  const an = ai.anomaly || {};
+  const ab = document.getElementById('anomaly-badge');
+  if (an.score === null || an.score === undefined) { ab.className = 'badge bg-secondary fs-6'; ab.textContent = 'No model'; }
+  else { ab.className = 'badge fs-6 bg-' + (an.is_anomaly ? 'danger' : 'success'); ab.textContent = an.is_anomaly ? 'Unusual' : 'Normal'; }
+  document.getElementById('anomaly-score').textContent = an.score === null || an.score === undefined ? '--' : an.score.toFixed(3);
+  const bar = document.getElementById('anomaly-bar');
+  const pct = an.score == null ? 0 : Math.max(2, Math.min(100, 50 + an.score * 250));
+  bar.style.width = pct + '%'; bar.className = 'progress-bar bg-' + (an.is_anomaly ? 'danger' : 'success');
+  const health = document.getElementById('health'); health.innerHTML = '';
+  if (!(ai.sensor_health || []).length) health.appendChild(el('li', 'text-success', '✓ All sensors look healthy (no stuck values or impossible jumps).'));
+  for (const h of (ai.sensor_health || [])) health.appendChild(el('li', 'text-danger mb-1', '⚠ ' + h));
+
+  // Device
+  const dev = document.getElementById('device'); dev.innerHTML = '';
+  if (d.device) {
+    const v = d.device;
+    const line1 = el('div', 'd-flex justify-content-between');
+    line1.append(el('span', 'fw-semibold', v.id), el('span', 'badge bg-' + (v.online ? 'success' : 'secondary'), v.online ? 'Online' : 'Offline'));
+    const up = v.uptime_s == null ? '--' : (v.uptime_s >= 3600 ? (v.uptime_s / 3600).toFixed(1) + ' h' : Math.round(v.uptime_s / 60) + ' min');
+    dev.append(line1, el('div', 'small-muted', `Wi-Fi ${v.rssi ?? '--'} dBm (${v.signal}) · FW ${v.firmware || '--'} · up ${up}`),
+               el('div', 'small-muted', `${v.readings} readings · ${v.buffered} re-sent after outages`));
+  } else dev.append(el('span', 'text-muted', 'No device registered yet.'));
+
+  // Actuators
+  const a = d.actions || {};
+  for (const k of ['fan', 'lights', 'alarm']) {
+    const s = document.getElementById('state-' + k);
+    s.className = 'badge ms-1 bg-' + (a[k] ? (k === 'alarm' ? 'danger' : 'success') : 'secondary');
+    s.textContent = a[k] ? 'ON' : 'OFF';
+  }
+  for (const k of ['fan', 'lights']) {
+    document.querySelectorAll(`[data-actuator="${k}"] button`).forEach(b => b.classList.toggle('active', b.dataset.mode === a[k + '_mode']));
+  }
+  if (a.fan_mode && a.lights_mode) {   // room mode: Automatic when both devices follow the AI
+    const modes = [a.fan_mode, a.lights_mode];
+    const room = modes.every(m => m === 'auto') ? 'auto' : (modes.includes('auto') ? 'mixed' : 'manual');
+    const badge = document.getElementById('room-mode');
+    badge.className = 'badge ms-1 bg-' + {auto: 'success', manual: 'warning', mixed: 'secondary'}[room];
+    badge.textContent = {auto: 'Automatic', manual: 'Manual', mixed: 'Mixed'}[room];
+    document.querySelectorAll('[data-actuator="all"] button').forEach(b => b.classList.toggle('active', b.dataset.mode === room));
+  }
+  const rs = document.getElementById('action-reasons'); rs.innerHTML = '';
+  for (const r of (a.reasons || [])) rs.appendChild(el('li', '', r));
+}
+
+document.querySelectorAll('[data-actuator] button').forEach(b => b.addEventListener('click', async () => {
+  const body = new URLSearchParams({classroom: ROOM, actuator: b.parentElement.dataset.actuator, mode: b.dataset.mode});
+  const token = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const res = await fetch('{% url "api_control" %}', {method: 'POST', body, headers: {'X-CSRFToken': token}});
+  if (res.ok) refreshLatest();
+}));
+
+async function refreshLatest() {
+  try {
+    const res = await fetch('/api/latest/?classroom=' + encodeURIComponent(ROOM));
+    if (res.ok) render(await res.json());
+  } catch (e) { console.warn(e); }
+}
+
+async function refreshChart() {
+  try {
+    const res = await fetch('/api/readings/?limit=72&classroom=' + encodeURIComponent(ROOM));
+    const data = await res.json();
+    const labels = data.readings.map(r => new Date(r.timestamp).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}));
+    const values = data.readings.map(r => r[currentParam]);
+    const t = THRESHOLDS[currentParam];
+    const line = v => labels.map(() => v);
+    const flagged = data.readings.map(r => r.is_anomaly);
+    const ds = [
+      {label: LABELS[currentParam] + ' (' + t.unit + ')', data: values, borderColor: '#0b5ed7', backgroundColor: 'rgba(11,94,215,.08)', fill: true, tension: .3, borderWidth: 2,
+       pointRadius: flagged.map(f => f ? 4 : 0), pointBackgroundColor: '#dc3545', pointBorderColor: '#dc3545'},
+      {label: 'Ideal max', data: line(t.ideal_max), borderColor: '#dc3545', borderDash: [6, 4], pointRadius: 0, borderWidth: 1},
+    ];
+    if (t.ideal_min > 0) ds.push({label: 'Ideal min', data: line(t.ideal_min), borderColor: '#fd7e14', borderDash: [6, 4], pointRadius: 0, borderWidth: 1});
+    if (!chart) {
+      chart = new Chart(document.getElementById('trend'), {
+        type: 'line', data: {labels, datasets: ds},
+        options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
+                  scales: {x: {ticks: {maxTicksLimit: 8}}}, plugins: {legend: {position: 'bottom'}}}
+      });
+    } else {
+      chart.data.labels = labels; chart.data.datasets = ds; chart.update();
+    }
+  } catch (e) { console.warn(e); }
+}
+
+document.querySelectorAll('#chart-buttons button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#chart-buttons button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); currentParam = b.dataset.param; refreshChart();
+}));
+
+// ---------- Alerts: banner, sound, voice and incidents (settings come from the Settings page)
+// One announcement when an incident opens, one when it escalates, a reminder at the configured
+// interval while it continues, and one when it recovers. Never one per reading.
+const ALERTS = JSON.parse(document.getElementById('alert-settings-data').textContent);
+const openIncidents = JSON.parse(document.getElementById('incidents-data').textContent);
+const SOUND_KEY = 'smartclassroom.sound';
+let soundOn = false;              // per-browser switch: browsers allow sound and speech only after a click
+let audioCtx = null;
+let incidentState = new Map();    // incident id -> {severity, lastAnnounced, name}
+try { soundOn = localStorage.getItem(SOUND_KEY) === 'on'; } catch (e) { /* storage blocked: default off */ }
+
+function setSoundButton() {
+  const b = document.getElementById('sound-toggle');
+  b.innerHTML = soundOn ? '<i class="bi bi-volume-up-fill me-1"></i>Alerts on' : '<i class="bi bi-volume-mute me-1"></i>Alerts off';
+  b.classList.toggle('btn-light', soundOn);
+  b.classList.toggle('btn-outline-light', !soundOn);
+}
+
+function beep(kind) {   // critical: three high beeps · warning: one lower beep · recovery: one soft tone
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const beeps = kind === 'critical' ? 3 : 1;
+    const pitch = {critical: 880, warning: 560, recovery: 660}[kind] || 560;
+    const peak = Math.max(0.0002, 0.15 * (ALERTS.volume / 100));
+    for (let i = 0; i < beeps; i++) {
+      const t = audioCtx.currentTime + i * 0.35;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = kind === 'recovery' ? 'sine' : 'square';
+      osc.frequency.value = pitch;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.28);
+    }
+  } catch (e) { console.warn('Sound is not available in this browser', e); }
+}
+
+function speak(text, kind) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    if (kind === 'critical' && ALERTS.criticalPriority) window.speechSynthesis.cancel();   // critical goes first
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = ALERTS.lang || 'en-US';
+    u.volume = Math.max(0, Math.min(1, ALERTS.volume / 100));
+    const voice = window.speechSynthesis.getVoices().find(v => v.name === ALERTS.voiceName);
+    if (voice) u.voice = voice;
+    window.speechSynthesis.speak(u);
+  } catch (e) { console.warn('Voice is not available in this browser', e); }
+}
+
+function announce(kind, text) {
+  if (!ALERTS.notifications || !soundOn) return;   // notifications off, or not unlocked by a click
+  if (ALERTS.sound) beep(kind);
+  if (ALERTS.voice) speak(text, kind);
+}
+
+// Measurements are only shown when there is one; a missing value is never printed as zero.
+function measurementText(inc) {
+  if (inc.actual == null) return '';
+  return ` · actual ${Number(inc.actual).toFixed(1)} ${inc.unit} · expected ${inc.expected_min}–${inc.expected_max} ${inc.unit}`;
+}
+
+function incidentSpeech(inc) {
+  const sensor = inc.sensor ? ` Sensor ${inc.sensor}.` : '';
+  const expected = inc.actual == null ? '' : ` Expected ${inc.expected_min} to ${inc.expected_max} ${inc.unit}.`;
+  return `${inc.problem}.${sensor}${expected}`;
+}
+
+function renderIncidentPanel(list) {
+  const box = document.getElementById('incident-list');
+  box.innerHTML = '';
+  document.getElementById('incident-count').textContent = list.length;
+  if (!list.length) { box.appendChild(el('div', 'text-success small', '✓ No open incidents in this room.')); return; }
+  for (const inc of list) {
+    const row = el('div', 'd-flex justify-content-between align-items-start gap-2 py-2 border-top');
+    const left = el('div');
+    const badge = el('span', inc.severity === 'critical' ? 'badge me-2 bg-danger' : 'badge me-2 bg-warning text-dark',
+                     inc.severity === 'critical' ? 'Critical' : 'Warning');
+    left.append(badge, el('span', 'fw-semibold', inc.problem));
+    left.append(el('div', 'small-muted',
+      `${inc.code} · ${inc.category_label || 'Incident'} · sensor ${inc.sensor || '—'}${measurementText(inc)} · since ${new Date(inc.detected_at).toLocaleTimeString()}`));
+    const link = el('a', 'small text-nowrap', 'Details →');
+    link.href = '/incidents/' + encodeURIComponent(inc.code) + '/';
+    row.append(left, link);
+    box.appendChild(row);
+  }
+}
+
+function handleIncidents(list, silent) {
+  renderIncidentPanel(list);
+  const now = Date.now();
+  if (silent) {   // page load: remember what is already open, announce nothing
+    incidentState = new Map(list.map(i => [i.id, {severity: i.severity, lastAnnounced: now, name: LABELS[i.parameter] || i.category_label || 'Condition'}]));
+    return;
+  }
+  const seen = new Set();
+  for (const inc of list) {
+    seen.add(inc.id);
+    const prev = incidentState.get(inc.id);
+    const name = LABELS[inc.parameter] || inc.category_label || 'Condition';
+    if (!prev) {   // newly opened
+      incidentState.set(inc.id, {severity: inc.severity, lastAnnounced: now, name});
+      announce(inc.severity, `${inc.severity === 'critical' ? 'Critical' : 'Warning'} in ${ROOM_NAME}. ${incidentSpeech(inc)}`);
+    } else if (prev.severity !== inc.severity) {   // warning became critical
+      prev.severity = inc.severity; prev.lastAnnounced = now;
+      announce('critical', `Escalated to critical in ${ROOM_NAME}. ${incidentSpeech(inc)}`);
+    } else {   // still open: remind at the configured interval, not on every reading
+      const every = inc.severity === 'critical' ? ALERTS.escalationMs : ALERTS.repeatMs;
+      if (now - prev.lastAnnounced >= every) {
+        prev.lastAnnounced = now;
+        announce(inc.severity, `Reminder: ${inc.severity} still open in ${ROOM_NAME}. ${incidentSpeech(inc)}`);
+      }
+    }
+  }
+  for (const [id, prev] of incidentState) {   // no longer open = recovered
+    if (seen.has(id)) continue;
+    incidentState.delete(id);
+    if (ALERTS.announceRecovery) announce('recovery', `Back to normal in ${ROOM_NAME}: ${prev.name}.`);
+  }
+}
+
+function showBanner(d) {
+  const problems = PARAMS.map(p => ({p, info: d.parameters[p]})).filter(x => x.info && x.info.status !== 'good');
+  const critical = problems.some(x => x.info.status === 'critical');
+  const banner = document.getElementById('alert-banner');
+  banner.classList.toggle('d-none', problems.length === 0);
+  banner.classList.toggle('alert-danger', critical);
+  banner.classList.toggle('alert-warning', !critical);
+  const list = document.getElementById('alert-banner-list');
+  list.innerHTML = '';
+  for (const {info} of problems) list.appendChild(el('li', info.status === 'critical' ? 'fw-semibold' : '', info.message));
+}
+
+document.getElementById('sound-toggle').addEventListener('click', () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch (e) { /* ignore */ }
+  setSoundButton();
+  if (soundOn) beep('warning');   // this click also unlocks sound and speech for the page
+});
+document.getElementById('alert-banner-close').addEventListener('click', () => {
+  document.getElementById('alert-banner').classList.add('d-none');
+});
+setSoundButton();
+
+// ---------- Simulation (staff): sends one simulated reading through the full pipeline
+document.querySelectorAll('[data-scenario]').forEach(b => b.addEventListener('click', async () => {
+  const status = document.getElementById('sim-status');
+  const token = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const body = new URLSearchParams({classroom: ROOM, scenario: b.dataset.scenario});
+  status.textContent = 'Sending simulated reading…';
+  try {
+    const res = await fetch('{% url "api_simulate" %}', {method: 'POST', body, headers: {'X-CSRFToken': token}});
+    const data = await res.json();
+    if (!res.ok) { status.textContent = 'Simulation failed: ' + (data.error || res.status); return; }
+    const a = data.actions;
+    status.textContent = `Simulated "${b.textContent.trim()}": ${data.rule_status} (${data.comfort_score}/100). ` +
+      `Fan ${a.fan ? 'ON' : 'OFF'}, lights ${a.lights ? 'ON' : 'OFF'}.`;
+    onNewReading(data);   // the live stream sends the same reading too; the page ignores the duplicate
+  } catch (e) { status.textContent = 'Simulation failed: ' + e; }
+}));
+
+// ---------- Automatic live updates
+// The server pushes each new reading the moment the detector sends it (Server-Sent Events).
+// If the stream is not available, the page falls back to checking every 5 seconds.
+const initial = JSON.parse(document.getElementById('latest-data').textContent);
+let lastId = initial ? initial.id : 0;
+let lastStatus = initial ? initial.rule_status : null;
+let lastAlerts = initial ? initial.open_alerts : null;
+let pollTimer = null;
+
+function setLive(on, text) {
+  document.getElementById('live-badge').classList.toggle('stale', !on);
+  document.getElementById('live-text').textContent = text;
+}
+
+function notify(title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
+  try { new Notification(title, {body}); } catch (e) { /* not supported */ }
+}
+// Ask once, on the first click, so the browser can show alerts while the tab is in the background
+document.addEventListener('click', () => {
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+}, {once: true});
+
+function onNewReading(d) {
+  const isNew = d.id !== lastId;
+  render(d);
+  if (!isNew) return;
+  lastId = d.id;
+  showBanner(d);
+  handleIncidents(d.incidents || [], false);
+  refreshChart(); refreshEnvChart();
+  document.querySelectorAll('#kpis .card').forEach(c => { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); });
+  const time = new Date(d.timestamp).toLocaleTimeString();
+  document.getElementById('new-toast-body').textContent = `New reading at ${time} — classroom is ${d.rule_status} (${d.comfort_score}/100)`;
+  bootstrap.Toast.getOrCreateInstance(document.getElementById('new-toast'), {delay: 3000}).show();
+  if (lastStatus && d.rule_status !== lastStatus) notify(`${ROOM}: classroom is now ${d.rule_status}`, d.recommendations[0] || '');
+  else if (lastAlerts !== null && d.open_alerts > lastAlerts) notify(`${ROOM}: new alert`, d.recommendations[0] || 'Open the dashboard.');
+  lastStatus = d.rule_status; lastAlerts = d.open_alerts;
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/api/latest/?classroom=' + encodeURIComponent(ROOM));
+    if (res.ok) { onNewReading(await res.json()); setLive(true, 'Live (polling)'); }
+  } catch (e) { setLive(false, 'Offline'); }
+}
+
+function startStream() {
+  if (!window.EventSource) { pollTimer = setInterval(poll, 5000); return; }
+  const es = new EventSource('/api/stream/?classroom=' + encodeURIComponent(ROOM) + '&last_id=' + lastId);
+  es.onopen = () => { setLive(true, 'Live'); if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
+  es.addEventListener('reading', ev => onNewReading(JSON.parse(ev.data)));
+  es.onerror = () => {   // EventSource reconnects by itself; poll meanwhile so the screen never freezes
+    setLive(false, 'Reconnecting…');
+    if (!pollTimer) pollTimer = setInterval(poll, 5000);
+  };
+}
+
+render(initial);
+if (initial) showBanner(initial);
+handleIncidents(initial && initial.incidents ? initial.incidents : openIncidents, true);   // no announcement on load
+refreshChart();
+refreshEnvChart();
+startStream();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+# Python / Django
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+
+# Local databases and backups (contain user accounts - never commit)
+*.sqlite3
+backend/db*.sqlite3
+backend/db.backup*
+backend/ml_models.backup/
+
+# Local settings and secrets
+.env
+.env.*
+*.key
+*.pem
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

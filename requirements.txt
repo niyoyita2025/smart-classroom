@@ -1,0 +1,10 @@
+Django>=5.0,<6.0
+scikit-learn>=1.4
+joblib>=1.3
+Pillow>=10.0
+openpyxl>=3.1          # Excel reports
+reportlab>=4.0        # PDF reports          # logo and favicon uploads
+# For the Jupyter notebook only:
+pandas>=2.0
+matplotlib>=3.8
+notebook>=7.0

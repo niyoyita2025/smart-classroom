@@ -1,0 +1,67 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Laboratories{% endblock %}
+{% block heading %}Laboratories{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Every registered room, its current condition and its sensor devices.</p>{% endblock %}
+
+{% block content %}
+{% if rows %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-blue"><i class="bi bi-building"></i></span><div><div class="stat-value">{{ total_rooms }}</div><div class="stat-label">Total rooms</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-green"><i class="bi bi-check-circle"></i></span><div><div class="stat-value">{{ counts.normal }}</div><div class="stat-label">Normal</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-amber"><i class="bi bi-exclamation-triangle"></i></span><div><div class="stat-value">{{ counts.warning }}</div><div class="stat-label">Warnings</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-red"><i class="bi bi-exclamation-octagon"></i></span><div><div class="stat-value">{{ counts.critical }}</div><div class="stat-label">Critical</div></div></div></div>
+</div>
+
+<h2 class="card-title">Laboratory rooms status</h2>
+<div class="row g-3 mb-3">
+  {% for row in rows %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <article class="ref-room ref-room-{{ row.status }}">
+      <span class="ref-room-icon"><i class="bi {% if row.status == 'normal' %}bi-check-lg{% elif row.status == 'warning' %}bi-exclamation-lg{% elif row.status == 'critical' %}bi-exclamation-octagon{% else %}bi-wifi-off{% endif %}"></i></span>
+      <div class="flex-grow-1">
+        <div class="fw-semibold">{{ row.room.name }}</div>
+        <div class="small text-muted">{{ row.room.code }}{% if row.room.building %} · {{ row.room.building }}{% endif %}</div>
+        <span class="pill mt-1 pill-{% if row.status == 'normal' %}ok{% elif row.status == 'warning' %}warn{% elif row.status == 'critical' %}crit{% else %}off{% endif %}">{{ row.status_label }}</span>
+      </div>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}?room={{ row.room.code }}">View</a>
+    </article>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card p-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr>
+        <th>Laboratory</th><th>Condition</th><th>Open incidents</th><th>Devices online</th>
+        <th>Sensors registered</th><th>Sensor channels</th><th>Responsible person</th><th>Last reading</th><th>Standard</th><th class="text-end">Actions</th>
+      </tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><div class="fw-semibold">{{ row.room.name }}</div><div class="small text-muted">{{ row.room.code }}{% if row.room.building %} · {{ row.room.building }}{% endif %}</div></td>
+          <td><span class="pill pill-{% if row.status == 'normal' %}ok{% elif row.status == 'warning' %}warn{% elif row.status == 'critical' %}crit{% else %}off{% endif %}">{{ row.status_label }}</span></td>
+          <td>{% if row.open_incidents %}<a href="{% url 'incidents' %}?q={{ row.room.code }}&amp;status=open">{{ row.open_incidents }}</a>{% else %}<span class="text-muted">0</span>{% endif %}</td>
+          <td>{{ row.devices_online }} / {{ row.devices_total }}</td>
+          <td>{{ row.sensors_active }} active of {{ row.sensors_total }}</td>
+          <td>{{ row.channels }} / 7</td>
+          <td class="small">{% if row.room.responsible %}{{ row.room.responsible }}{% else %}<span class="text-muted">not assigned</span>{% endif %}</td>
+          <td class="small text-nowrap">{% if row.latest %}{{ row.latest.timestamp|date:"d M H:i" }}{% else %}<span class="text-muted">never</span>{% endif %}</td>
+          <td class="small">{{ row.room.standard|default:"—" }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}?room={{ row.room.code }}">Monitor</a>
+            {% if user.is_staff %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'thresholds' %}?room={{ row.room.code }}">Limits</a>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card p-4 text-center">
+  <h2 class="h5">No laboratories yet</h2>
+  <p class="text-muted mb-0">Add rooms in the admin panel{% if user.is_staff %} (<a href="{% url 'admin:monitor_classroom_add' %}">add a laboratory</a>){% endif %}, or run <code>python manage.py setup_demo</code>.</p>
+</div>
+{% endif %}
+{% endblock %}

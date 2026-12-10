@@ -1,0 +1,483 @@
+{% load static %}<!doctype html>
+<html lang="en" data-theme="{{ site.theme|default:'light' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Overview{% endblock %} · {{ site.project_name }}</title>
+  {% if site.favicon %}<link rel="icon" href="{{ site.favicon.url }}">{% endif %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'monitor/css/app.css' %}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Desktop sidebar -->
+  <aside class="sidebar d-none d-lg-flex flex-column" aria-label="Main navigation">
+    {% include 'monitor/_nav.html' %}
+  </aside>
+
+  <!-- Mobile navigation drawer -->
+  <div class="offcanvas offcanvas-start sidebar-drawer" tabindex="-1" id="mobileNav" aria-labelledby="mobileNavLabel">
+    <div class="offcanvas-header">
+      <span id="mobileNavLabel" class="visually-hidden">Navigation</span>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close menu"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column">
+      {% include 'monitor/_nav.html' %}
+    </div>
+  </div>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNav" aria-label="Open menu">
+        <i class="bi bi-list"></i>
+      </button>
+
+      {% if not user.room_account_profile %}<form class="search" method="get" action="{% url 'search' %}" role="search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input class="form-control" type="search" name="q" value="{{ request.GET.q }}"
+               placeholder="Search rooms, devices{% if user.is_staff %}, incidents{% endif %}" aria-label="Search">
+      </form>{% endif %}
+
+      <div class="ms-auto d-flex align-items-center gap-2">
+        {% if user.is_staff %}
+        <div class="dropdown">
+          <button class="icon-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications, {{ open_incident_count }} open">
+            <i class="bi bi-bell"></i>
+            {% if open_incident_count %}<span class="dot-count">{{ open_incident_count }}</span>{% endif %}
+          </button>
+          <div class="dropdown-menu dropdown-menu-end p-0" style="width:min(340px, 92vw)">
+            <div class="p-3 fw-semibold border-bottom">Notifications</div>
+            {% for inc in recent_open_incidents %}
+              <a class="dropdown-item notif-item" href="{% url 'incident_detail' inc.code %}">
+                <span class="pill {% if inc.severity == 'critical' %}pill-crit{% else %}pill-warn{% endif %}">{{ inc.get_severity_display }}</span>
+                <span class="small-muted ms-1">{{ inc.classroom.code }} · {{ inc.code }}</span>
+                <div class="small mt-1">{{ inc.problem }}</div>
+                <div class="small-muted">{{ inc.detected_at|timesince }} ago</div>
+              </a>
+            {% empty %}
+              <div class="p-3 small text-muted">No open incidents.</div>
+            {% endfor %}
+            <a class="dropdown-item text-center p-2 small fw-semibold" href="{% url 'incidents' %}">View all incidents</a>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if user.is_authenticated %}
+        <div class="dropdown">
+          <button class="profile-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar">{{ user.get_username|slice:":1"|upper }}</span>
+            <span class="profile-name text-start lh-sm">
+              <span class="d-block small fw-semibold">{{ user.get_username }}</span>
+              <span class="d-block small text-muted">{% if user.is_superuser %}Super Admin{% elif user.is_staff %}Administrator{% elif user.room_account_profile %}Room Account{% else %}User{% endif %}</span>
+            </span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{% url 'account_profile' %}"><i class="bi bi-person me-2"></i>My profile</a></li>
+            <li><a class="dropdown-item" href="{% url 'account_settings' %}"><i class="bi bi-sliders me-2"></i>My settings</a></li>
+            {% if user.is_staff %}
+            <li><a class="dropdown-item" href="{% url 'settings' %}"><i class="bi bi-gear me-2"></i>System settings</a></li>
+            <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock me-2"></i>Admin panel</a></li>
+            <li><hr class="dropdown-divider"></li>
+            {% endif %}
+            <li>
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+        {% else %}
+        <a class="btn btn-primary btn-sm" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="content">
+      {% if user.is_staff %}
+      <section class="emergency-banner" id="emergency-banner" hidden aria-live="assertive" aria-label="Emergency alert">
+        <div class="emergency-icon" aria-hidden="true"><i class="bi bi-bell-fill"></i></div>
+        <div class="emergency-body">
+          <h2 class="emergency-title">EMERGENCY ALERT – CRITICAL ISSUE!</h2>
+          <div class="emergency-detail" id="emergency-detail"></div>
+        </div>
+        <div class="emergency-side">
+          <div class="emergency-alarm" id="emergency-alarm-state" data-state="off">Checking alarm…</div>
+          <div class="emergency-buttons">
+            <button type="button" class="btn btn-sm btn-light" id="banner-silence"><i class="bi bi-volume-mute me-1"></i>Silence</button>
+            <button type="button" class="btn btn-sm btn-primary" id="banner-ack"><i class="bi bi-check2-circle me-1"></i>Acknowledge</button>
+            <a class="btn btn-sm btn-outline-light" id="banner-view" href="{% url 'incidents' %}"><i class="bi bi-box-arrow-up-right me-1"></i>View details</a>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+      {% if messages %}{% for m in messages %}
+        <div class="alert alert-{{ m.tags|default:'info' }} alert-dismissible fade show">{{ m }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>
+      {% endfor %}{% endif %}
+
+      <div class="page-header">
+        <div>
+          <h1>{% block heading %}{% endblock %}</h1>
+          {% block subheading %}{% endblock %}
+        </div>
+        <div class="page-tools">
+          {% block extra_filters %}{% endblock %}
+          {% if classrooms %}
+          <form method="get" class="d-flex gap-2 align-items-center">
+            <label class="visually-hidden" for="room-select">Laboratory</label>
+            <select id="room-select" name="room" class="form-select form-select-sm" style="min-width:220px" onchange="this.form.submit()">
+              {% for c in classrooms %}<option value="{{ c.code }}" {% if c == classroom %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>{% endfor %}
+            </select>
+          </form>
+          {% endif %}
+          {% block actions %}{% endblock %}
+        </div>
+      </div>
+
+      {% if user.is_staff %}
+      <section class="card p-3 mb-3 border-danger" id="emergency-center" aria-label="Live emergency notifications">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h6 mb-1"><i class="bi bi-broadcast-pin text-danger me-1"></i>Live emergency center</h2>
+            <div class="small-muted" id="alarm-status" role="status">Audio is off until you test or enable it.</div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-danger" id="test-alarm"><i class="bi bi-volume-up me-1"></i>Test / enable alarm</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="silence-alarm">Silence</button>
+          </div>
+        </div>
+        <div id="emergency-alerts" class="mt-2" aria-live="assertive"></div>
+        <div class="row g-2 mt-1" id="live-room-conditions" aria-label="Live room conditions"></div>
+        <div class="small-muted mt-2" id="live-room-activity" aria-live="polite"></div>
+      </section>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      {{ site.project_name }} · {{ site.organisation }}<br>
+      Readings come from simulated or low-cost sensors and are estimates, not certified measurements.
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% if user.is_staff %}
+<script>
+(() => {
+  const status = document.getElementById('alarm-status');
+  const list = document.getElementById('emergency-alerts');
+  const roomList = document.getElementById('live-room-conditions');
+  const activityList = document.getElementById('live-room-activity');
+  const volume = Math.max(0, Math.min(1, {{ site.volume|default:80 }} / 100));
+  const incidents = new Map();
+  let audio = null;
+  let soundEnabled = false;
+  let silenced = false;
+  const SOUND_PREF = {{ alert_prefs.sound_alerts|yesno:"true,false" }};
+
+  function tone(kind) {
+    if (!SOUND_PREF || !soundEnabled || silenced || !audio) return;
+    const count = kind === 'critical' ? 4 : 2;
+    const frequency = kind === 'critical' ? 880 : 540;
+    for (let index = 0; index < count; index += 1) {
+      const start = audio.currentTime + index * 0.3;
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = 'square';
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.01, volume * 0.65), start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.24);
+    }
+  }
+
+  // Looping alarm for open critical room incidents. It plays the first sound file in ALARM_SOURCES
+  // that the browser can load (alarm.mp3, then alarm.wav). If none loads, the built-in tone repeats.
+  // It stops when no critical incident is open, sound is off, or the alarm is silenced.
+  const ALARM_SOURCES = [
+    '{% static "monitor/sounds/alarm.mp3" %}',
+    '{% static "monitor/sounds/alarm.wav" %}'
+  ];
+  let alarmFile = null;      // promise for the first loadable <audio> element, or null if none loads
+  let alarmElement = null;
+  let alarmTimer = null;
+  let alarmWanted = false;
+
+  function loadAlarmFile() {
+    if (!alarmFile) {
+      alarmFile = new Promise((resolve) => {
+        let index = 0;
+        const tryNext = () => {
+          if (index >= ALARM_SOURCES.length) return resolve(null);
+          const candidate = new Audio(ALARM_SOURCES[index]);
+          index += 1;
+          candidate.preload = 'auto';
+          candidate.loop = true;
+          candidate.addEventListener('canplay', () => resolve(candidate), {once: true});
+          candidate.addEventListener('error', tryNext, {once: true});
+        };
+        tryNext();
+      });
+    }
+    return alarmFile;
+  }
+
+  function startSynthAlarm() {
+    if (alarmTimer || !alarmWanted) return;
+    tone('critical');
+    alarmTimer = setInterval(() => tone('critical'), 1500);
+  }
+
+  function startAlarmLoop() {
+    loadAlarmFile().then((element) => {
+      if (!alarmWanted) return;                  // stopped while the file was loading
+      if (!element) return startSynthAlarm();
+      alarmElement = element;
+      alarmElement.volume = volume;
+      alarmElement.play().catch(() => startSynthAlarm());
+    });
+  }
+
+  function stopAlarmLoop() {
+    if (alarmElement) {
+      alarmElement.pause();
+      alarmElement.currentTime = 0;
+    }
+    if (alarmTimer) {
+      clearInterval(alarmTimer);
+      alarmTimer = null;
+    }
+  }
+
+  // Keeps the loop in step with open critical incidents, the sound preference, sound permission and silence.
+  function syncCriticalAlarm(wanted) {
+    const shouldPlay = Boolean(wanted && SOUND_PREF && soundEnabled && !silenced);
+    if (shouldPlay === alarmWanted) return;
+    alarmWanted = shouldPlay;
+    if (shouldPlay) startAlarmLoop();
+    else stopAlarmLoop();
+  }
+
+  function render(active) {
+    list.replaceChildren();
+    if (!active.length) {
+      list.innerHTML = '<div class="small-muted">No open room incidents. New alerts will appear here automatically.</div>';
+      return;
+    }
+    active.forEach((incident) => {
+      const row = document.createElement('div');
+      row.className = 'alert ' + (incident.severity === 'critical' ? 'alert-danger' : 'alert-warning') +
+        ' py-2 mb-2 d-flex flex-wrap justify-content-between align-items-center gap-2';
+      const summary = document.createElement('div');
+      const heading = document.createElement('strong');
+      heading.textContent = `${incident.severity.toUpperCase()} · ${incident.room_name} (${incident.room})`;
+      const detail = document.createElement('div');
+      detail.className = 'small';
+      detail.textContent = `${incident.problem} · ${new Date(incident.detected_at).toLocaleString()} · ${incident.status}`;
+      summary.append(heading, detail);
+      const link = document.createElement('a');
+      link.className = 'btn btn-sm btn-outline-dark';
+      link.href = '/incidents/' + encodeURIComponent(incident.code) + '/';
+      link.textContent = 'Review / acknowledge';
+      row.append(summary, link);
+      list.appendChild(row);
+    });
+  }
+
+  function renderRooms(rooms) {
+    roomList.replaceChildren();
+    rooms.forEach((room) => {
+      const column = document.createElement('div');
+      column.className = 'col-6 col-md-4 col-xl-3';
+      const link = document.createElement('a');
+      link.className = 'card p-2 text-decoration-none h-100';
+      link.href = '/?room=' + encodeURIComponent(room.code);
+      const label = document.createElement('span');
+      label.className = 'small-muted';
+      label.textContent = `${room.code} · ${room.name}`;
+      const condition = document.createElement('span');
+      condition.className = 'pill pill-' + (
+        room.status === 'normal' ? 'ok' :
+        room.status === 'warning' ? 'warn' :
+        room.status === 'critical' ? 'crit' : 'off'
+      );
+      condition.textContent = room.status_label;
+      link.append(label, condition);
+      column.appendChild(link);
+      roomList.appendChild(column);
+    });
+  }
+
+  function renderActivity(activities) {
+    activityList.replaceChildren();
+    if (!activities.length) return;
+    const newest = activities.slice(0, 4);
+    newest.forEach((activity) => {
+      const line = document.createElement('div');
+      line.textContent = `${activity.room} · ${activity.type}: ${activity.message} · ${new Date(activity.created_at).toLocaleString()}`;
+      activityList.appendChild(line);
+    });
+  }
+
+  function update(payload, announce) {
+    const active = payload.incidents || [];
+    if (announce) {
+      let highest = null;
+      active.forEach((incident) => {
+        const previous = incidents.get(incident.id);
+        if (!previous || (previous.severity !== 'critical' && incident.severity === 'critical')) {
+          if (incident.severity === 'critical') highest = 'critical';
+          else if (highest !== 'critical') highest = 'warning';
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(`${incident.severity.toUpperCase()} · ${incident.room_name}`, {body: incident.problem});
+          }
+        }
+      });
+      // A new critical room problem re-arms the alarm, even if an earlier alarm was silenced.
+      // The looping alarm for critical incidents starts from renderBanner below.
+      if (highest === 'critical') silenced = false;
+      if (highest === 'warning' && soundEnabled && !silenced) tone('warning');
+      if (highest && !soundEnabled) status.textContent = 'A new alert arrived. Click “Test / enable alarm” to allow sound; alerts remain visible.';
+    }
+    incidents.clear();
+    active.forEach((incident) => incidents.set(incident.id, incident));
+    renderBanner(active);
+    render(active);
+    renderRooms(payload.rooms || []);
+    renderActivity(payload.activities || []);
+  }
+
+  document.getElementById('test-alarm').addEventListener('click', async () => {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) throw new Error('Web Audio is not supported by this browser.');
+      audio = audio || new AudioContextClass();
+      if (audio.state === 'suspended') await audio.resume();
+      soundEnabled = true;
+      silenced = false;
+      tone('critical');
+      updateBannerAlarm();   // starts the looping alarm if a critical incident is already open
+      status.textContent = 'Emergency sound enabled. Critical and warning incidents use distinct tones.';
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+    } catch (error) {
+      soundEnabled = false;
+      status.textContent = 'Sound is blocked or unavailable. Use the visible incident alerts and check browser audio permissions.';
+    }
+  });
+
+  document.getElementById('silence-alarm').addEventListener('click', () => {
+    silenced = true;
+    status.textContent = 'Alarm silenced for this page. Emergency alerts will remain visible.';
+    updateBannerAlarm();   // stops the looping alarm now
+  });
+
+  const banner = document.getElementById('emergency-banner');
+  const bannerDetail = document.getElementById('emergency-detail');
+  const bannerAlarm = document.getElementById('emergency-alarm-state');
+  const bannerView = document.getElementById('banner-view');
+  const bannerAck = document.getElementById('banner-ack');
+  const bannerSilence = document.getElementById('banner-silence');
+  let bannerIncident = null;
+
+  // The alarm is only described as active when sound is allowed, not silenced, and the preference is on.
+  function updateBannerAlarm() {
+    if (!bannerAlarm) return;
+    let state;
+    let text;
+    if (!SOUND_PREF) {
+      state = 'off';
+      text = 'Sound alerts are off in your settings. Alerts stay visible.';
+    } else if (!bannerIncident) {
+      state = 'off';
+      text = 'No critical alarm right now.';
+    } else if (!soundEnabled) {
+      state = 'off';
+      text = 'Alarm sound is blocked or off. Use “Test / enable alarm” to allow sound.';
+    } else if (silenced) {
+      state = 'silenced';
+      text = 'Alarm silenced. The alert stays visible until acknowledged.';
+    } else {
+      state = 'active';
+      text = 'High volume alarm active';
+    }
+    bannerAlarm.dataset.state = state;
+    bannerAlarm.textContent = text;
+    syncCriticalAlarm(Boolean(bannerIncident));
+  }
+
+  function renderBanner(active) {
+    if (!banner) return;
+    const pending = active.filter((i) => i.severity === 'critical' && i.status !== 'acknowledged' && i.status !== 'resolved');
+    bannerIncident = pending.length ? pending[0] : null;   // the oldest critical incident nobody has acknowledged
+    banner.hidden = !bannerIncident;
+    if (bannerIncident) {
+      bannerDetail.replaceChildren();
+      [
+        ['Room', `${bannerIncident.room_name} (${bannerIncident.room})`],
+        ['Problem', bannerIncident.problem],
+        ['Severity', 'Critical'],
+        ['Date and time', new Date(bannerIncident.detected_at).toLocaleString()]
+      ].forEach(([label, value]) => {
+        const line = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = label + ': ';
+        line.append(strong, document.createTextNode(value));
+        bannerDetail.appendChild(line);
+      });
+      bannerView.href = '/incidents/' + encodeURIComponent(bannerIncident.code) + '/';
+    }
+    updateBannerAlarm();
+  }
+
+  bannerAck.addEventListener('click', async () => {
+    if (!bannerIncident) return;
+    const incident = bannerIncident;
+    bannerAck.disabled = true;
+    const body = new FormData();
+    body.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    body.append('action', 'acknowledge');
+    try {
+      const response = await fetch('/incidents/' + encodeURIComponent(incident.code) + '/', {method: 'POST', body, credentials: 'same-origin'});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      incidents.set(incident.id, {...incident, status: 'acknowledged'});
+      renderBanner(Array.from(incidents.values()));
+      status.textContent = incident.code + ' acknowledged. It stays in the incident list until resolved.';
+    } catch (error) {
+      status.textContent = 'Could not acknowledge the alert. Check the connection and try again; the alert stays visible.';
+    } finally {
+      bannerAck.disabled = false;
+    }
+  });
+  bannerSilence.addEventListener('click', () => document.getElementById('silence-alarm').click());
+  setInterval(updateBannerAlarm, 1000);
+  updateBannerAlarm();
+
+  if ('EventSource' in window) {
+    const stream = new EventSource('{% url "api_incidents_stream" %}');
+    stream.addEventListener('snapshot', (event) => update(JSON.parse(event.data), false));
+    stream.addEventListener('incidents', (event) => update(JSON.parse(event.data), true));
+    stream.onerror = () => {
+      status.textContent = 'Live alert connection reconnecting. Existing alerts remain visible until reconnected.';
+    };
+  } else {
+    status.textContent = 'This browser does not support live event streams; open incidents are still available on the Incidents page.';
+  }
+})();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

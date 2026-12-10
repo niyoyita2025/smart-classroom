@@ -1,0 +1,44 @@
+{
+  "horizon_min": 30,
+  "algorithm": "Gradient Boosting Regressor",
+  "features": [
+    "current",
+    "trend_10min",
+    "trend_30min",
+    "hour_sin",
+    "hour_cos",
+    "occupied"
+  ],
+  "targets": {
+    "air_quality": {
+      "train_samples": 1512,
+      "test_samples": 378,
+      "mae": 89.46,
+      "baseline_mae": 252.49,
+      "improvement_pct": 64.6,
+      "feature_importance": {
+        "current": 0.5084,
+        "trend_10min": 0.0497,
+        "trend_30min": 0.0522,
+        "hour_sin": 0.1051,
+        "hour_cos": 0.2846,
+        "occupied": 0.0
+      }
+    },
+    "temperature": {
+      "train_samples": 1512,
+      "test_samples": 378,
+      "mae": 0.62,
+      "baseline_mae": 0.84,
+      "improvement_pct": 26.8,
+      "feature_importance": {
+        "current": 0.6906,
+        "trend_10min": 0.0427,
+        "trend_30min": 0.045,
+        "hour_sin": 0.1075,
+        "hour_cos": 0.1141,
+        "occupied": 0.0
+      }
+    }
+  }
+}

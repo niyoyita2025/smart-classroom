@@ -1,0 +1,16 @@
+{
+  "algorithm": "Isolation Forest (200 trees)",
+  "training_rows": 1982,
+  "contamination": 0.03,
+  "flagged_in_training": 60,
+  "features": [
+    "temperature",
+    "humidity",
+    "light",
+    "noise",
+    "air_quality",
+    "pm25",
+    "voc_index",
+    "occupied"
+  ]
+}

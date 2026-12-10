@@ -1,0 +1,81 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Enter measurements{% endblock %}
+{% block heading %}Enter measurements{% endblock %}
+
+{% block content %}
+<div class="card p-3 mb-3">
+  <p class="mb-1">Type in readings taken with a handheld meter or by hand. Each entry is checked against the room's limits, scored by the AI, and can raise alerts, exactly like a sensor reading.</p>
+  <div class="small-muted">Entries are stored with the source <span class="badge bg-light text-dark border">Entered by hand</span> so they can be told apart from sensor data.</div>
+</div>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+  <div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <div class="card p-3 mb-3">
+    <h2 class="h6 mb-3">Where and when</h2>
+    <div class="row g-3">
+      {% for field in form %}{% if field.name == 'classroom' or field.name == 'measured_at' or field.name == 'occupied' %}
+      <div class="col-12 col-md-4">
+        <label class="form-label mb-1" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>{% endif %}
+        <div class="form-text">{{ field.help_text }}</div>
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+  </div>
+
+  <div class="card p-3 mb-3">
+    <h2 class="h6 mb-3">Measurements</h2>
+    <div class="row g-3">
+      {% for field in form %}{% if field.name != 'classroom' and field.name != 'measured_at' and field.name != 'occupied' %}
+      <div class="col-12 col-sm-6 col-lg-3">
+        <label class="form-label mb-1" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+        <div class="input-group">
+          {{ field }}
+        </div>
+        {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>{% endif %}
+        <div class="form-text">{{ field.help_text }}</div>
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-1"></i>Save measurement</button>
+  </div>
+</form>
+
+<div class="card p-3 mt-4">
+  <h2 class="h6 mb-3">Recent entries by hand</h2>
+  {% if recent %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr>
+        <th>Measured</th><th>Room</th><th>Temp</th><th>Humidity</th><th>Light</th><th>Noise</th><th>CO₂</th><th>Status</th>
+      </tr></thead>
+      <tbody>
+      {% for r in recent %}
+        <tr>
+          <td>{{ r.timestamp|date:"d M Y H:i" }}</td>
+          <td>{{ r.classroom.code }}</td>
+          <td>{{ r.temperature|floatformat:1 }} °C</td>
+          <td>{{ r.humidity|floatformat:0 }} %</td>
+          <td>{{ r.light|floatformat:0 }} lux</td>
+          <td>{{ r.noise|floatformat:0 }} dB</td>
+          <td>{{ r.air_quality|floatformat:0 }} ppm</td>
+          <td>{{ r.rule_status }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="small-muted">No measurements have been entered by hand yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

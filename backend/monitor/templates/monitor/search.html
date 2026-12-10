@@ -1,0 +1,28 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Search{% endblock %}
+{% block heading %}Search{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">{% if q %}Results for “{{ q }}”{% else %}Type a room code, device or incident reference in the search box above.{% endif %}</p>{% endblock %}
+
+{% block content %}
+{% if q %}
+  <div class="row g-3">
+    <div class="col-12 col-lg-4">
+      <div class="card p-3 h-100"><h2 class="card-title">Laboratories</h2>
+        {% for r in results.rooms %}<a class="d-block py-1" href="{% url 'dashboard' %}?room={{ r.code }}">{{ r.code }} — {{ r.name }}</a>{% empty %}<div class="small text-muted">None</div>{% endfor %}
+      </div>
+    </div>
+    <div class="col-12 col-lg-4">
+      <div class="card p-3 h-100"><h2 class="card-title">IoT devices</h2>
+        {% for d in results.devices %}<a class="d-block py-1" href="{% url 'devices' %}">{{ d.device_id }} <span class="small text-muted">{{ d.classroom.code|default:"unassigned" }}</span></a>{% empty %}<div class="small text-muted">None</div>{% endfor %}
+      </div>
+    </div>
+    {% if user.is_staff %}
+    <div class="col-12 col-lg-4">
+      <div class="card p-3 h-100"><h2 class="card-title">Incidents</h2>
+        {% for i in results.incidents %}<a class="d-block py-1" href="{% url 'incident_detail' i.code %}">{{ i.code }} · {{ i.problem|truncatechars:50 }}</a>{% empty %}<div class="small text-muted">None</div>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

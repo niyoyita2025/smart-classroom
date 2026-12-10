@@ -1,0 +1,46 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Report incident{% endblock %}
+{% block heading %}Report an incident{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Use this when someone reports a problem the sensors cannot see. The dashboard announces it straight away and the responsible person is recorded.</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12 col-lg-8">
+    <div class="card p-4">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+            {{ field }}
+            {% for e in field.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <div class="d-flex flex-wrap gap-2 justify-content-end">
+          <a class="btn btn-outline-secondary" href="{% url 'incidents' %}">Cancel</a>
+          <button class="btn btn-danger" type="submit"><i class="bi bi-send me-1"></i>Submit report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="ref-panel ref-panel-danger mb-3">
+      <span class="ref-panel-icon danger" aria-hidden="true"><i class="bi bi-bell-fill"></i></span>
+      <div class="ref-panel-title text-danger">Emergency report</div>
+      <div class="ref-panel-text">Your report will be sent to the administrator immediately.</div>
+    </div>
+    <div class="card p-4 mb-3">
+      <h2 class="card-title">Severity</h2>
+      <ul class="small mb-0 ps-3">
+        <li><span class="pill pill-warn">Warning</span> Needs attention soon. Plays a single tone.</li>
+        <li class="mt-2"><span class="pill pill-crit">Critical</span> Immediate action. Plays the alarm and repeats more often.</li>
+      </ul>
+    </div>
+    <div class="card p-4">
+      <h2 class="card-title">Who is told</h2>
+      <p class="small mb-0">The alert appears on the dashboard of every user who has the page open, is announced by voice and sound on that screen, and is listed in the notification centre for staff. It is linked to the room's responsible person.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends 'monitor/base.html' %}
+{% load monitor_extras %}
+{% block title %}Alerts{% endblock %}
+{% block heading %}Alerts and recommendations{% endblock %}
+
+{% block extra_filters %}
+  <select name="show" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="open" {% if show == 'open' %}selected{% endif %}>Open alerts</option>
+    <option value="all" {% if show == 'all' %}selected{% endif %}>All alerts</option>
+  </select>
+{% endblock %}
+
+{% block content %}
+<div class="card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="small-muted">{{ page.paginator.count }} alert(s)</div>
+    {% if classroom and show == 'open' and page.paginator.count %}
+    <form method="post" action="{% url 'resolve_alerts' %}">{% csrf_token %}
+      <input type="hidden" name="room" value="{{ classroom.code }}">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn btn-sm btn-outline-success"><i class="bi bi-check2-all me-1"></i>Resolve all for {{ classroom.code }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light"><tr><th>Time</th><th>Room</th><th>Level</th><th>Problem</th><th>Recommendation</th><th></th></tr></thead>
+      <tbody>
+      {% for a in page %}
+        <tr>
+          <td class="text-nowrap">{{ a.created_at|date:"D d M, H:i" }}</td>
+          <td class="text-nowrap">{{ a.classroom.code }}</td>
+          <td><span class="badge bg-{{ a.level|status_color }}">{{ a.get_level_display }}</span></td>
+          <td>{{ a.message }}</td>
+          <td class="small">{{ a.recommendation }}</td>
+          <td class="text-end">
+            {% if a.resolved %}<span class="small-muted"><i class="bi bi-check2"></i> Resolved</span>
+            {% else %}
+            <form method="post" action="{% url 'resolve_alerts' %}">{% csrf_token %}
+              <input type="hidden" name="alert_id" value="{{ a.id }}">
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="btn btn-sm btn-link p-0">Resolve</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4"><i class="bi bi-emoji-smile me-1"></i>No alerts. The classroom conditions are fine.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% with query='show='|add:show|add:'&room='|add:classroom.code %}{% include 'monitor/_pagination.html' %}{% endwith %}
+</div>
+{% endblock %}

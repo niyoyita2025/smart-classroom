@@ -1,0 +1,266 @@
+{% extends 'monitor/base.html' %}
+{% load monitor_extras %}
+{% block title %}Reports &amp; AI{% endblock %}
+{% block heading %}Reports, patterns &amp; AI model{% endblock %}
+
+{% block extra_filters %}
+  <select name="days" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="1" {% if days == 1 %}selected{% endif %}>Last 24 hours</option>
+    <option value="7" {% if days == 7 %}selected{% endif %}>Last 7 days</option>
+    <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 days</option>
+  </select>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-8">
+    <div class="card p-3 h-100">
+      <h2 class="card-title"><i class="bi bi-file-earmark-bar-graph me-1 text-primary"></i>Generate reports</h2>
+      <form method="get" action="{% url 'report_downloads' %}" class="row g-2 align-items-end">
+        <input type="hidden" name="download" value="1">
+        <div class="col-12 col-md-4">
+          <label class="form-label mb-1" for="gen-report">Report type</label>
+          <select class="form-select" id="gen-report" name="report">
+            <option value="incidents">Emergency and incident records</option>
+            <option value="readings">Sensor measurement report</option>
+            <option value="devices">IoT device connection status</option>
+            <option value="connections">IoT connection and offline events</option>
+            <option value="maintenance">Room maintenance requests</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label mb-1" for="gen-room">Laboratory</label>
+          <select class="form-select" id="gen-room" name="room">
+            <option value="">All rooms</option>
+            {% for c in classrooms %}<option value="{{ c.pk }}" {% if classroom and c.pk == classroom.pk %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label mb-1" for="gen-from">From</label>
+          <input class="form-control" type="date" id="gen-from" name="date_from">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label mb-1" for="gen-to">To</label>
+          <input class="form-control" type="date" id="gen-to" name="date_to">
+        </div>
+        <div class="col-12 d-flex flex-wrap gap-2 justify-content-end mt-1">
+          <button class="btn btn-danger" type="submit" name="file_format" value="pdf"><i class="bi bi-file-earmark-pdf me-1"></i>Generate PDF</button>
+          <button class="btn btn-success" type="submit" name="file_format" value="xlsx"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="ref-panel">
+      <span class="ref-panel-icon" aria-hidden="true"><i class="bi bi-bar-chart-line"></i></span>
+      <div class="ref-panel-title">Lab reports</div>
+      <div class="ref-panel-text">Downloads are built from the database records. Choose a type, a laboratory and dates, then pick PDF or Excel.</div>
+    </div>
+  </div>
+</div>
+{% if not report %}
+  <div class="card p-4">No readings in this period. Run <code>python manage.py generate_demo_data</code> or start the simulator.</div>
+{% else %}
+<div class="row g-3">
+  <div class="col-6 col-lg-2"><div class="card p-3 h-100"><div class="small-muted">Readings analysed</div><div class="sensor-value">{{ report.total }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="card p-3 h-100"><div class="small-muted">Average comfort</div><div class="sensor-value">{{ report.score_avg }}<span class="fs-6 text-muted"> / 100</span></div></div></div>
+  <div class="col-12 col-lg-3"><div class="card p-3 h-100">
+    <div class="small-muted">Room occupied <span class="text-body-tertiary">(presence sensor)</span></div>
+    {% if report.occupancy %}
+      <div class="sensor-value">{{ report.occupancy.occupied_pct }}%</div>
+      <div class="small-muted"><i class="bi bi-lightbulb text-warning"></i> Lights on in empty room: {{ report.occupancy.lights_wasted_pct }}% of empty time</div>
+    {% else %}<div class="text-muted">No presence sensor data</div>{% endif %}
+  </div></div>
+  <div class="col-12 col-lg-5"><div class="card p-3 h-100">
+    <div class="small-muted mb-1">Time in each condition (rules)</div>
+    {% with c=report.status_counts %}
+    <div class="progress" style="height:26px">
+      <div class="progress-bar bg-success" style="width: {% widthratio c.Good report.total 100 %}%">Good {% widthratio c.Good report.total 100 %}%</div>
+      <div class="progress-bar bg-warning text-dark" style="width: {% widthratio c.Moderate report.total 100 %}%">Moderate {% widthratio c.Moderate report.total 100 %}%</div>
+      <div class="progress-bar bg-danger" style="width: {% widthratio c.Poor report.total 100 %}%">Poor {% widthratio c.Poor report.total 100 %}%</div>
+    </div>
+    {% endwith %}
+  </div></div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card p-3 h-100">
+      <h2 class="h6"><i class="bi bi-lightbulb text-warning me-1"></i>Patterns found by the system</h2>
+      <ul class="mb-0 ps-3">{% for f in report.findings %}<li class="mb-1">{{ f }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="col-12 col-lg-7">
+    <div class="card p-3 h-100">
+      <h2 class="h6">Summary by parameter</h2>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead class="table-light"><tr><th>Parameter</th><th>Average</th><th>Min</th><th>Max</th><th>Ideal</th><th>Outside ideal</th></tr></thead>
+        <tbody>
+        {% for s in report.stats %}
+          <tr><td>{{ s.label }}</td><td>{{ s.avg|floatformat:1 }} {{ s.unit }}</td><td>{{ s.min|floatformat:1 }}</td><td>{{ s.max|floatformat:1 }}</td><td>{{ s.ideal }}</td>
+              <td><span class="badge bg-{% if s.outside_pct >= 30 %}danger{% elif s.outside_pct >= 10 %}warning text-dark{% else %}success{% endif %}">{{ s.outside_pct }}%</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-8">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <h2 class="h6 mb-0">Average by hour of the day</h2>
+        <select id="hour-param" class="form-select form-select-sm" style="width:auto">
+          <option value="score">Comfort score</option>
+          {% for s in report.stats %}<option value="{{ s.parameter }}">{{ s.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div style="height:280px"><canvas id="hourly"></canvas></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card p-3 h-100">
+      <h2 class="h6">Most frequent problems</h2>
+      <div style="height:260px"><canvas id="issues"></canvas></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<h2 class="h5 mt-4 mb-3"><i class="bi bi-cpu me-1"></i>Machine learning 1 — comfort classifier (supervised)</h2>
+{% if metrics %}
+{% if metrics.comparison %}
+<div class="card p-3 mb-3">
+  <h3 class="h6">Algorithm comparison <span class="small-muted fw-normal">· {{ metrics.selection }}</span></h3>
+  <div class="table-responsive">
+  <table class="table table-sm mb-0">
+    <thead class="table-light"><tr><th>Algorithm</th><th>CV accuracy</th><th>± std</th><th>CV macro-F1</th><th>Fit time</th><th></th></tr></thead>
+    <tbody>
+    {% for c in metrics.comparison %}
+      <tr class="{% if c.selected %}table-success{% endif %}">
+        <td>{{ c.name }}</td><td>{% widthratio c.cv_accuracy 1 100 %}%</td><td>{{ c.cv_accuracy_std|floatformat:3 }}</td>
+        <td>{{ c.cv_f1|floatformat:3 }}</td><td>{{ c.fit_seconds|floatformat:2 }} s</td>
+        <td>{% if c.selected %}<span class="badge bg-success">selected</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-12 col-lg-4">
+    <div class="card p-3 h-100">
+      <div class="small-muted">Selected algorithm</div><div class="fw-semibold">{{ metrics.algorithm }}</div>
+      <div class="small-muted mt-2">Accuracy on unseen test data</div>
+      <div class="sensor-value text-primary">{% widthratio metrics.accuracy 1 100 %}%</div>
+      {% if metrics.f1_macro %}<div class="small-muted">Macro-F1: {{ metrics.f1_macro|floatformat:3 }}</div>{% endif %}
+      <div class="small-muted mt-2">Trained on {{ metrics.training_rows }} rows, tested on {{ metrics.test_rows }} rows.</div>
+      <table class="table table-sm mt-3 mb-0">
+        <thead class="table-light"><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+        <tbody>
+          {% for cls in metrics.confusion_matrix.labels %}{% with r=metrics.report|get_item:cls %}
+          <tr><td>{{ cls }}</td><td>{{ r.precision|floatformat:2 }}</td><td>{{ r.recall|floatformat:2 }}</td><td>{{ r|get_item:'f1-score'|floatformat:2 }}</td></tr>
+          {% endwith %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card p-3 h-100">
+      <h3 class="h6">Which sensor matters most? <span class="small-muted fw-normal">(permutation importance)</span></h3>
+      <div style="height:240px"><canvas id="importance"></canvas></div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card p-3 h-100">
+      <h3 class="h6">Confusion matrix</h3>
+      <table class="table table-bordered table-sm text-center mb-1">
+        <thead><tr><th class="small">Actual ↓ / Predicted →</th>{% for l in metrics.confusion_matrix.labels %}<th>{{ l }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for row in metrics.confusion_matrix.matrix %}
+          <tr><th>{% cycle 'Good' 'Moderate' 'Poor' %}</th>{% for v in row %}<td class="{% if forloop.counter == forloop.parentloop.counter %}table-success fw-semibold{% endif %}">{{ v }}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="small-muted">Green cells are correct predictions.</div>
+    </div>
+  </div>
+</div>
+{{ metrics.feature_importance|json_script:"importance-data" }}
+{% else %}
+  <div class="card p-3">The model is not trained yet. Run <code>python manage.py train_model</code>.</div>
+{% endif %}
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-lg-7">
+    <h2 class="h5 mt-3 mb-3"><i class="bi bi-graph-up-arrow me-1"></i>Machine learning 2 — 30-minute forecaster</h2>
+    <div class="card p-3 h-100">
+    {% if forecast_metrics %}
+      <div class="small-muted mb-2">{{ forecast_metrics.algorithm }} predicts each value {{ forecast_metrics.horizon_min }} minutes ahead from the
+        current value, its 10- and 30-minute trends, time of day and occupancy. Tested on the most recent 20 % of history
+        (time-based split), compared with the "nothing changes" baseline.</div>
+      <table class="table table-sm mb-0">
+        <thead class="table-light"><tr><th>Target</th><th>Model error (MAE)</th><th>Baseline MAE</th><th>Improvement</th><th>Test samples</th></tr></thead>
+        <tbody>
+        {% for target, m in forecast_metrics.targets.items %}
+          <tr><td>{{ labels|get_item:target }}</td><td class="fw-semibold">{{ m.mae }}</td><td>{{ m.baseline_mae }}</td>
+              <td><span class="badge bg-{% if m.improvement_pct > 0 %}success{% else %}danger{% endif %}">{{ m.improvement_pct }}% better</span></td>
+              <td>{{ m.test_samples }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="text-muted">Not trained. Generate history (<code>generate_demo_data --days 14</code>) then run <code>train_model</code>.</div>
+    {% endif %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <h2 class="h5 mt-3 mb-3"><i class="bi bi-shield-check me-1"></i>Machine learning 3 — anomaly detector</h2>
+    <div class="card p-3 h-100">
+    {% if anomaly_metrics %}
+      <div class="fw-semibold">{{ anomaly_metrics.algorithm }} <span class="badge text-bg-light">unsupervised</span></div>
+      <div class="small-muted mb-2">Learns what normal looks like from {{ anomaly_metrics.training_rows }} stored readings
+        (no labels needed) and flags unusual combinations of values.</div>
+      {% if report %}
+        <div class="sensor-value">{{ report.anomalies }}</div>
+        <div class="small-muted">unusual readings in this period (out of {{ report.total }})</div>
+        {% if report.ml_agreement is not None %}<div class="mt-2 small">ML vs rules agreement: <b>{{ report.ml_agreement }}%</b></div>{% endif %}
+      {% endif %}
+    {% else %}
+      <div class="text-muted">Not trained. Run <code>python manage.py train_model</code>.</div>
+    {% endif %}
+    </div>
+  </div>
+</div>
+{{ report|json_script:"report-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const report = JSON.parse(document.getElementById('report-data').textContent);
+const NAMES = {temperature: 'Temperature (°C)', humidity: 'Humidity (%)', light: 'Light (lux)', noise: 'Noise (dB)', air_quality: 'CO₂ (ppm)', pm25: 'Dust PM2.5 (µg/m³)', voc_index: 'VOC (index)', score: 'Comfort score'};
+if (report) {
+  let hourly;
+  const drawHourly = (key) => {
+    const cfg = {labels: report.hours, datasets: [{label: NAMES[key], data: report.hourly[key], backgroundColor: '#0b5ed7aa', borderRadius: 4}]};
+    if (hourly) { hourly.data = cfg; hourly.update(); return; }
+    hourly = new Chart(document.getElementById('hourly'), {type: 'bar', data: cfg,
+      options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+  };
+  drawHourly('score');
+  document.getElementById('hour-param').addEventListener('change', e => drawHourly(e.target.value));
+
+  new Chart(document.getElementById('issues'), {type: 'bar',
+    data: {labels: report.top_issues.map(i => i.label), datasets: [{data: report.top_issues.map(i => i.count), backgroundColor: '#dc3545aa', borderRadius: 4}]},
+    options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+}
+const imp = document.getElementById('importance-data');
+if (imp) {
+  const data = JSON.parse(imp.textContent);
+  const keys = Object.keys(data).sort((a, b) => data[b] - data[a]);
+  new Chart(document.getElementById('importance'), {type: 'bar',
+    data: {labels: keys.map(k => NAMES[k].split(' (')[0]), datasets: [{data: keys.map(k => data[k]), backgroundColor: '#198754aa', borderRadius: 4}]},
+    options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+}
+</script>
+{% endblock %}

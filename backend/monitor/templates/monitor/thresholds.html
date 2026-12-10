@@ -1,0 +1,73 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Threshold settings{% endblock %}
+{% block heading %}Threshold settings{% endblock %}
+
+{% block content %}
+<div class="card p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-12 col-md-6">
+      <label class="form-label small mb-1" for="scope-room">Apply these limits to</label>
+      <select name="room" id="scope-room" class="form-select" onchange="this.form.submit()">
+        <option value="" {% if not room %}selected{% endif %}>All rooms (global settings)</option>
+        {% for c in classrooms %}<option value="{{ c.code }}" {% if room == c %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-6 small-muted">Room limits override the global limits for that room only. Other rooms are not affected.</div>
+  </form>
+</div>
+
+<div class="card p-3 mb-3">
+  <p class="mb-2">Set the limits the AI uses for every sensor. A value inside the <b>ideal</b> range is <span class="text-success">Good</span>.
+    A value outside the ideal range but inside the <b>acceptable</b> range is a <span class="text-warning">Warning</span>.
+    A value outside the acceptable range is <span class="text-danger">Critical</span>, which triggers the sound alert and the alarm.</p>
+  <div class="small-muted">Changes apply to the next reading. Limits marked <span class="badge bg-info">custom</span> differ from the recommended defaults.</div>
+</div>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if room %}<input type="hidden" name="room" value="{{ room.code }}">
+  <div class="card p-3 mb-3">
+    <label class="form-label mb-1" for="standard">International standard followed by {{ room.code }}</label>
+    <select name="standard" id="standard" class="form-select">
+      <option value="">No standard selected</option>
+      {% for st in standards %}<option value="{{ st.pk }}" {% if room.standard_id == st.pk %}selected{% endif %}>{{ st }}{% if st.issuing_body %} — {{ st.issuing_body }}{% endif %}</option>{% endfor %}
+    </select>
+    <div class="form-text">Records the reference these limits follow, with its version and units. Add standards in the <a href="{% url 'admin:monitor_measurementstandard_changelist' %}">admin panel</a>.</div>
+  </div>
+  {% endif %}
+  <div class="row g-3">
+    {% for row in rows %}
+    <div class="col-12 col-lg-6">
+      <div class="card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 mb-0">{{ row.label }} <span class="small-muted">({{ row.unit }})</span></h2>
+          {% if row.is_custom %}<span class="badge bg-info">custom</span>{% else %}<span class="badge bg-light text-secondary border">default</span>{% endif %}
+        </div>
+        <div class="row g-2">
+          {% for f in row.fields %}
+          <div class="col-6">
+            <label class="form-label small mb-1" for="{{ row.parameter }}__{{ f.name }}">{{ f.label }}</label>
+            <div class="input-group input-group-sm">
+              <input type="number" step="any" inputmode="decimal" class="form-control {% if f.error %}is-invalid{% endif %}"
+                     id="{{ row.parameter }}__{{ f.name }}" name="{{ row.parameter }}__{{ f.name }}" value="{{ f.value }}" required>
+              <span class="input-group-text">{{ row.unit }}</span>
+              {% if f.error %}<div class="invalid-feedback">{{ f.error }}</div>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
+    <button class="btn btn-outline-secondary" type="submit" form="reset-form">Reset to defaults</button>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-floppy me-1"></i>Save thresholds</button>
+  </div>
+</form>
+<form method="post" id="reset-form" class="d-none">
+  {% csrf_token %}
+  {% if room %}<input type="hidden" name="room" value="{{ room.code }}">{% endif %}
+  <input type="hidden" name="action" value="reset">
+</form>
+{% endblock %}

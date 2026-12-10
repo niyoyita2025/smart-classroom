@@ -1,0 +1,96 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Incidents{% endblock %}
+{% block heading %}Incident reports{% endblock %}
+{% block actions %}<a class="btn btn-danger btn-sm" href="{% url 'emergency_new' %}"><i class="bi bi-megaphone me-1"></i>Raise emergency</a>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-4">
+    <div class="card p-3 h-100"><div class="small-muted">Incidents shown</div><div class="kpi-val">{{ counts.total }}</div></div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="card p-3 h-100"><div class="small-muted">Still open</div><div class="kpi-val text-warning">{{ counts.open }}</div></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card p-3 h-100"><div class="small-muted">Critical and still open</div><div class="kpi-val text-danger">{{ counts.critical }}</div></div>
+  </div>
+</div>
+
+<div class="card p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-12 col-lg-3">
+      <label class="form-label small mb-1" for="{{ form.q.id_for_label }}">{{ form.q.label }}</label>
+      {{ form.q }}
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small mb-1" for="{{ form.room.id_for_label }}">Room</label>
+      {{ form.room }}
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small mb-1" for="{{ form.status.id_for_label }}">Status</label>
+      {{ form.status }}
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small mb-1" for="{{ form.severity.id_for_label }}">Severity</label>
+      {{ form.severity }}
+    </div>
+    <div class="col-6 col-lg-3">
+      <label class="form-label small mb-1" for="{{ form.source.id_for_label }}">{{ form.source.label }}</label>
+      {{ form.source }}
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small mb-1" for="{{ form.date_from.id_for_label }}">{{ form.date_from.label }}</label>
+      {{ form.date_from }}
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small mb-1" for="{{ form.date_to.id_for_label }}">{{ form.date_to.label }}</label>
+      {{ form.date_to }}
+    </div>
+    <div class="col-12 col-lg-8 d-flex gap-2 justify-content-lg-end">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>Apply filters</button>
+      <a class="btn btn-outline-secondary" href="{% url 'incidents' %}">Clear</a>
+      <a class="btn btn-outline-success" href="?{% if query_string %}{{ query_string }}&{% endif %}format=csv"><i class="bi bi-filetype-csv me-1"></i>Export CSV</a>
+    </div>
+    {% if form.errors %}<div class="col-12 text-danger small">Check the filters: {{ form.errors.as_text|striptags }}</div>{% endif %}
+  </form>
+</div>
+
+<div class="card p-0">
+  {% if page.object_list %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th>Incident</th><th>Detected</th><th>Room</th><th>Problem</th><th>Actual / expected</th>
+        <th>Severity</th><th>Status</th><th>Duration</th><th>Data</th>
+      </tr></thead>
+      <tbody>
+      {% for inc in page %}
+        <tr>
+          <td><a href="{% url 'incident_detail' inc.code %}" class="fw-semibold text-decoration-none">{{ inc.code }}</a></td>
+          <td class="small text-nowrap">{{ inc.detected_at|date:"d M Y H:i" }}</td>
+          <td class="small">{{ inc.classroom.code }}</td>
+          <td>{{ inc.problem }}<div class="small-muted">{{ inc.get_category_display }}{% if inc.sensor_name %} · {{ inc.sensor_name }}{% endif %}</div></td>
+          <td class="small text-nowrap">{% if inc.actual_value is not None %}{{ inc.actual_value|floatformat:1 }} {{ inc.unit }}<div class="small-muted">{{ inc.expected_min|floatformat:"-1" }}–{{ inc.expected_max|floatformat:"-1" }} {{ inc.unit }}</div>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td><span class="badge bg-{% if inc.severity == 'critical' %}danger{% else %}warning text-dark{% endif %}">{{ inc.get_severity_display }}</span></td>
+          <td><span class="badge bg-{% if inc.status == 'resolved' %}success{% elif inc.status == 'open' %}danger{% else %}secondary{% endif %}">{{ inc.get_status_display }}</span>
+            {% if inc.resolved_automatically %}<div class="small-muted">closed automatically</div>{% endif %}</td>
+          <td class="small text-nowrap">{{ inc.duration_text }}</td>
+          <td><span class="badge {% if inc.source == 'simulator' %}bg-info text-dark{% else %}bg-light text-dark border{% endif %}">{% if inc.source == 'simulator' %}Simulated{% elif inc.source == 'esp32' %}Real sensor{% else %}{{ inc.source }}{% endif %}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-between align-items-center p-3 small">
+    <span class="small-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    <div class="d-flex gap-2">
+      {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+      {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page.next_page_number }}">Next →</a>{% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="p-4 text-center small-muted">No incidents match these filters. Incidents are recorded automatically when a reading goes outside its limits.</div>
+  {% endif %}
+</div>
+<div class="small-muted mt-2">Incident records are never deleted. Resolved incidents stay here as part of the historical record.</div>
+{% endblock %}

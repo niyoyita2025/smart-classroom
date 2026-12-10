@@ -1,0 +1,224 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Settings{% endblock %}
+{% block heading %}System settings{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-8">
+    <div class="card p-3 h-100">
+      <h2 class="card-title"><i class="bi bi-info-circle me-1 text-primary"></i>System information</h2>
+      <dl class="row small mb-0">
+        <dt class="col-sm-4">Project name</dt><dd class="col-sm-8">{{ site.project_name }}</dd>
+        <dt class="col-sm-4">Organisation</dt><dd class="col-sm-8">{{ site.organisation|default:"Not set" }}</dd>
+        <dt class="col-sm-4">Theme</dt><dd class="col-sm-8">{{ site.theme|default:"light" }}</dd>
+        <dt class="col-sm-4">Database</dt><dd class="col-sm-8"><span class="pill pill-ok">Connected</span></dd>
+      </dl>
+      <p class="small-muted mt-3 mb-0">Everything on this page is stored in the database and applies to every page straight away. Sound and voice are switched on per browser with the <b>Alerts on/off</b> button on the dashboard; browsers need one click on the page before they allow sound.</p>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="ref-panel">
+      <span class="ref-panel-icon" aria-hidden="true"><i class="bi bi-gear-fill"></i></span>
+      <div class="ref-panel-title">System settings</div>
+      <div class="ref-panel-text">Name, logo, alarms and voice for every laboratory.</div>
+    </div>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  <div class="row g-3">
+
+    <div class="col-12 col-lg-6">
+      <div class="card p-3 h-100">
+        <h2 class="h6 mb-3"><i class="bi bi-palette me-1 text-primary"></i>Project name and branding</h2>
+        <div class="mb-3">
+          <label class="form-label mb-1" for="{{ form.project_name.id_for_label }}">Project name</label>
+          {{ form.project_name }}
+          {% for e in form.project_name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label mb-1" for="{{ form.organisation.id_for_label }}">Organisation</label>
+          {{ form.organisation }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label mb-1" for="{{ form.description.id_for_label }}">System description</label>
+          {{ form.description }}
+          <div class="form-text">Shown on the sign-in page.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label mb-1" for="{{ form.theme.id_for_label }}">Theme</label>
+          {{ form.theme }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label mb-1" for="{{ form.logo.id_for_label }}">Logo <span class="small-muted">(PNG, JPG or WebP, max 2 MB)</span></label>
+          {{ form.logo }}
+          {% if site.logo %}<img src="{{ site.logo.url }}" alt="Current logo" class="mt-2 rounded" style="max-height:56px">{% endif %}
+          {% for e in form.logo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div>
+          <label class="form-label mb-1" for="{{ form.favicon.id_for_label }}">Browser icon (favicon) <span class="small-muted">(PNG, JPG, WebP or ICO, max 2 MB)</span></label>
+          {{ form.favicon }}
+          {% if site.favicon %}<img src="{{ site.favicon.url }}" alt="Current favicon" class="mt-2" style="height:32px">{% endif %}
+          {% for e in form.favicon.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card p-3 h-100">
+        <h2 class="h6 mb-3"><i class="bi bi-bell me-1 text-danger"></i>Notifications and alert timing</h2>
+        <div class="form-check form-switch ref-switch">
+          {{ form.notifications_enabled }}
+          <label class="form-check-label" for="{{ form.notifications_enabled.id_for_label }}">{{ form.notifications_enabled.label }}</label>
+        </div>
+        <div class="form-check form-switch ref-switch">
+          {{ form.alarm_sound }}
+          <label class="form-check-label" for="{{ form.alarm_sound.id_for_label }}">Play an alarm tone</label>
+        </div>
+        <div class="form-check form-switch ref-switch">
+          {{ form.critical_priority }}
+          <label class="form-check-label" for="{{ form.critical_priority.id_for_label }}">Critical alerts take priority</label>
+          <div class="form-text mt-0">Critical announcements interrupt speech already playing and do not wait for the warning interval.</div>
+        </div>
+        <div class="form-check form-switch ref-switch">
+          {{ form.announce_recovery }}
+          <label class="form-check-label" for="{{ form.announce_recovery.id_for_label }}">Announce recovery to normal</label>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label mb-1" for="{{ form.repeat_minutes.id_for_label }}">Warning reminder (minutes)</label>
+            {{ form.repeat_minutes }}
+          </div>
+          <div class="col-6">
+            <label class="form-label mb-1" for="{{ form.escalation_minutes.id_for_label }}">Critical reminder (minutes)</label>
+            {{ form.escalation_minutes }}
+          </div>
+          <div class="col-12">
+            <label class="form-label mb-1" for="{{ form.recovery_readings.id_for_label }}">Normal readings before an incident closes</label>
+            {{ form.recovery_readings }}
+            <div class="form-text">Prevents an incident from closing on a single lucky reading.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card p-3 h-100">
+        <h2 class="h6 mb-3"><i class="bi bi-megaphone me-1 text-warning"></i>Voice announcements</h2>
+        <div class="form-check form-switch ref-switch">
+          {{ form.voice_enabled }}
+          <label class="form-check-label" for="{{ form.voice_enabled.id_for_label }}">Speak incident announcements</label>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label mb-1" for="{{ form.voice_lang.id_for_label }}">Language code</label>
+            {{ form.voice_lang }}
+          </div>
+          <div class="col-6">
+            <label class="form-label mb-1" for="{{ form.volume.id_for_label }}">Volume (0–100)</label>
+            {{ form.volume }}
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label mb-1" for="{{ form.voice_name.id_for_label }}">Voice</label>
+          {{ form.voice_name }}
+          <datalist id="voice-options"></datalist>
+          <div class="form-text">Pick a voice installed on this computer. Leave empty for the browser's default. The list fills in when the browser loads its voices.</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn btn-outline-primary btn-sm" id="test-warning"><i class="bi bi-volume-up me-1"></i>Sound test: warning</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="test-critical"><i class="bi bi-megaphone me-1"></i>Sound test: critical</button>
+          <button type="button" class="btn btn-outline-success btn-sm" id="test-voice"><i class="bi bi-chat-square-dots me-1"></i>Voice test</button>
+        </div>
+        <div id="test-status" class="small-muted mt-2" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card p-3 h-100">
+        <h2 class="h6 mb-3"><i class="bi bi-clock-history me-1 text-secondary"></i>Recent changes</h2>
+        {% if recent_audit %}
+        <ul class="list-unstyled small mb-2">
+          {% for entry in recent_audit %}
+          <li class="py-1 border-bottom">
+            <span class="text-muted">{{ entry.created_at|date:"d M Y H:i" }}</span>
+            <b>{{ entry.user|default:"system" }}</b> · {{ entry.action }} · {{ entry.target }}
+            {% if entry.detail %}<div class="small-muted">{{ entry.detail|truncatechars:160 }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        <div class="small-muted">The full history is kept permanently in the audit log (admin panel).</div>
+        {% else %}
+        <div class="small-muted">No changes recorded yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end mt-3">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-floppy me-1"></i>Save settings</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Sound and voice tests use the values currently in the form, so you can hear a change before saving.
+const val = id => document.getElementById(id) ? document.getElementById(id).value : '';
+const say = msg => { document.getElementById('test-status').textContent = msg; };
+
+function fillVoices() {
+  const list = document.getElementById('voice-options');
+  list.innerHTML = '';
+  if (!('speechSynthesis' in window)) return;
+  for (const v of window.speechSynthesis.getVoices()) {
+    const o = document.createElement('option');
+    o.value = v.name;
+    list.appendChild(o);
+  }
+}
+if ('speechSynthesis' in window) { fillVoices(); window.speechSynthesis.onvoiceschanged = fillVoices; }
+
+let audioCtx = null;
+function testBeep(kind) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const volume = Math.max(0, Math.min(100, Number(val('id_volume')) || 0));
+    const peak = Math.max(0.0002, 0.15 * volume / 100);
+    const beeps = kind === 'critical' ? 3 : 1;
+    const pitch = kind === 'critical' ? 880 : 560;
+    for (let i = 0; i < beeps; i++) {
+      const t = audioCtx.currentTime + i * 0.35;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = pitch;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.28);
+    }
+    say(`Played the ${kind} sound at volume ${volume}.`);
+  } catch (e) { say('Sound is not available in this browser.'); }
+}
+
+document.getElementById('test-warning').addEventListener('click', () => testBeep('warning'));
+document.getElementById('test-critical').addEventListener('click', () => testBeep('critical'));
+document.getElementById('test-voice').addEventListener('click', () => {
+  if (!('speechSynthesis' in window)) { say('Voice is not available in this browser.'); return; }
+  const u = new SpeechSynthesisUtterance('Critical in Lab A101. Temperature is too high. Expected 18 to 26 degrees Celsius.');
+  u.lang = val('id_voice_lang') || 'en-US';
+  u.volume = Math.max(0, Math.min(1, Number(val('id_volume')) / 100));
+  const name = val('id_voice_name');
+  const voice = window.speechSynthesis.getVoices().find(v => v.name === name);
+  if (voice) u.voice = voice;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+  say(voice ? `Speaking with ${voice.name}.` : `Speaking with the default voice for ${u.lang}.`);
+});
+</script>
+{% endblock %}
