@@ -19,6 +19,7 @@ from django.db import close_old_connections, transaction
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Avg, Count, Max, Q
+from django.db.models.functions import TruncMinute
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -1074,6 +1075,36 @@ def _parse_device(data, request, classroom):
     return device
 
 
+CHART_FIELDS = ('temperature', 'humidity', 'light', 'noise', 'air_quality')
+
+
+def _windowed_readings(readings, hours):
+    """Average readings into time buckets for the last `hours`, so a 24 h chart stays short and readable.
+
+    Buckets are 1 minute for 1 h, 5 minutes up to 6 h and 15 minutes beyond that. Averaging happens in the
+    database per minute, then the minutes are grouped here, so a day of readings is never loaded into memory.
+    """
+    bucket_minutes = 1 if hours <= 1 else 5 if hours <= 6 else 15
+    since = timezone.now() - timedelta(hours=hours)
+    per_minute = (readings.filter(timestamp__gte=since)
+                  .annotate(minute=TruncMinute('timestamp'))
+                  .values('minute')
+                  .annotate(**{f'avg_{f}': Avg(f) for f in CHART_FIELDS})
+                  .order_by('minute'))
+    totals = {}
+    for row in per_minute:
+        key = int((row['minute'] - since).total_seconds() // (bucket_minutes * 60))
+        acc = totals.setdefault(key, {'n': 0, **{f: 0.0 for f in CHART_FIELDS}})
+        acc['n'] += 1
+        for f in CHART_FIELDS:
+            acc[f] += row[f'avg_{f}']
+    return [
+        {'timestamp': timezone.localtime(since + timedelta(minutes=key * bucket_minutes)).isoformat(),
+         **{f: round(acc[f] / acc['n'], 2) for f in CHART_FIELDS}}
+        for key, acc in sorted(totals.items())
+    ]
+
+
 @csrf_exempt
 @require_http_methods(['GET', 'POST'])
 def api_readings(request):
@@ -1107,6 +1138,13 @@ def api_readings(request):
     code = request.GET.get('classroom')
     if code:
         readings = readings.filter(classroom__code=code)
+    try:
+        hours = int(request.GET.get('hours', 0))
+    except ValueError:
+        hours = 0
+    if hours:   # time window for the dashboard graphs (1 to 24 hours, averaged into buckets)
+        hours = max(1, min(hours, 24))
+        return JsonResponse({'classroom': code, 'hours': hours, 'readings': _windowed_readings(readings, hours)})
     try:
         limit = max(1, min(int(request.GET.get('limit', 60)), 500))
     except ValueError:

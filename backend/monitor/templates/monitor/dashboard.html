@@ -1,38 +1,17 @@
 {% extends 'monitor/base.html' %}
 {% load monitor_extras %}
 {% block title %}Dashboard{% endblock %}
-{% block heading %}Live classroom dashboard{% endblock %}
-
-{% block head %}
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
+{% block body_attrs %} data-theme="dark" data-bs-theme="dark" class="command-page"{% endblock %}
+{% block heading %}Smart Class Detection Dashboard{% endblock %}
+{% block subheading %}<div class="page-sub">Real-Time Monitoring • AI Analysis • Automatic Alerts</div>{% endblock %}
+{% block extra_filters %}
+  <span id="live-badge" class="live-badge stale"><span class="dot"></span><span id="live-text">Connecting…</span></span>
+  <span class="clock" id="clock"></span>
+  <button type="button" id="sound-toggle" class="btn btn-sm btn-outline-light" title="Beep when a reading goes outside its limits. Browsers allow sound after one click on the page."></button>
 {% endblock %}
 
 {% block content %}
 <div class="dash">
-{% if not classroom %}
-  <div class="card p-4">
-    <h2 class="h5">No classrooms yet</h2>
-    <p class="mb-0">Run <code>python manage.py setup_demo</code>, then start the ESP32 simulation or <code>python tools/simulate_esp32.py</code>.</p>
-  </div>
-{% else %}
-
-<!-- Live header (like the classroom display screen) -->
-<div class="hero card mb-3 text-white">
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3">
-    <div class="d-flex align-items-center gap-3">
-      <div class="hero-logo">{% if site.logo %}<img src="{{ site.logo.url }}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">{% else %}UR{% endif %}</div>
-      <div>
-        <div class="fs-5 fw-semibold">{{ site.project_name }}</div>
-        <div class="small opacity-75 fst-italic">Monitor • Analyze • Improve</div>
-      </div>
-    </div>
-    <div class="d-flex align-items-center gap-2">
-      <button type="button" id="sound-toggle" class="btn btn-sm btn-outline-light" title="Beep when a reading goes outside its limits. Browsers allow sound after one click on the page."></button>
-      <span id="live-badge" class="live-badge stale"><span class="dot"></span><span id="live-text">Connecting…</span></span>
-    </div>
-  </div>
-</div>
 
 <!-- Threshold alert: names the parameter(s) outside their configured range -->
 <div id="alert-banner" class="alert alert-danger d-none mb-3" role="alert">
@@ -45,19 +24,199 @@
   </div>
 </div>
 
-<div class="row g-3 mb-3 admin-dashboard-stats" id="fleet-overview">
-  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-blue"><i class="bi bi-building"></i></span><div><div class="stat-value">{{ overview.rooms_total }}</div><div class="stat-label">Total rooms</div></div></div></div>
-  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-teal"><i class="bi bi-broadcast"></i></span><div><div class="stat-value">{{ overview.rooms_active }}</div><div class="stat-label">Active rooms</div></div></div></div>
-  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-green"><i class="bi bi-check-circle"></i></span><div><div class="stat-value">{{ overview.status_counts.normal }}</div><div class="stat-label">Normal</div></div></div></div>
-  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-amber"><i class="bi bi-exclamation-triangle"></i></span><div><div class="stat-value">{{ overview.status_counts.warning }}</div><div class="stat-label">Warnings</div></div></div></div>
-  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-red"><i class="bi bi-exclamation-octagon"></i></span><div><div class="stat-value">{{ overview.status_counts.critical }}</div><div class="stat-label">Critical</div></div></div></div>
-  <div class="col-6 col-xl-2"><div class="card stat-card"><span class="stat-icon tone-grey"><i class="bi bi-wifi-off"></i></span><div><div class="stat-value">{{ overview.rooms_offline }}</div><div class="stat-label">Offline rooms</div></div></div></div>
+<!-- 1. Summary tiles -->
+<div class="row g-3 mb-3" id="fleet-overview">
+  <div class="col-6 col-xl-3">
+    <div class="cmd-tile tile-blue">
+      <div class="cmd-tile-icon"><i class="bi bi-mortarboard-fill"></i></div>
+      <div>
+        <div class="cmd-tile-label">Total rooms</div>
+        <div class="cmd-tile-value">{{ overview.rooms_total }}</div>
+        <div class="cmd-tile-foot">Active rooms {{ overview.rooms_active }} · Offline rooms {{ overview.rooms_offline }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="cmd-tile tile-green">
+      <div class="cmd-tile-icon"><i class="bi bi-broadcast"></i></div>
+      <div>
+        <div class="cmd-tile-label">Sensors online</div>
+        <div class="cmd-tile-value">{{ overview.devices_online }} / {{ overview.devices_total }}</div>
+        <div class="cmd-tile-foot">{% if overview.devices_total %}{% widthratio overview.devices_online overview.devices_total 100 %}{% else %}0{% endif %}% of IoT nodes reporting</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="cmd-tile tile-red">
+      <div class="cmd-tile-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div>
+        <div class="cmd-tile-label">Active alerts</div>
+        <div class="cmd-tile-value">{{ overview.open_incidents }}</div>
+        <div class="cmd-tile-foot"><a href="{% url 'incidents' %}">View all →</a></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="cmd-tile tile-purple">
+      <div class="cmd-tile-icon">
+        {% if overview.status_counts.critical %}<i class="bi bi-x-octagon-fill"></i>
+        {% elif overview.status_counts.warning or overview.devices_offline %}<i class="bi bi-exclamation-circle-fill"></i>
+        {% else %}<i class="bi bi-check-circle-fill"></i>{% endif %}
+      </div>
+      <div>
+        <div class="cmd-tile-label">System status</div>
+        <div class="cmd-tile-value">{% if overview.status_counts.critical %}Critical{% elif overview.status_counts.warning or overview.devices_offline %}Attention{% else %}Healthy{% endif %}</div>
+        <div class="cmd-tile-foot">{{ overview.status_counts.normal }} normal · {{ overview.status_counts.warning }} warning · {{ overview.status_counts.critical }} critical</div>
+      </div>
+    </div>
+  </div>
 </div>
 
+<!-- 2. Live overview of every room, with the environment summary and AI insight beside it -->
 <div class="row g-3 mb-3">
-  <div class="col-12 col-lg-4">
+  <div class="col-12 col-xl-8">
+    <section class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="card-title mb-0"><i class="bi bi-broadcast-pin me-1 text-info"></i>Live classroom overview</h2>
+        <span class="small-muted"><span class="live-dot me-1"></span>Real-time · click a room for details</span>
+      </div>
+      <div class="room-grid">
+        {% for row in overview.rows %}
+        <a class="room-card st-{{ row.status }}{% if classroom and row.room.code == classroom.code %} is-selected{% endif %}" href="{% url 'dashboard' %}?room={{ row.room.code|urlencode }}">
+          <div class="room-thumb"><i class="bi bi-pc-display-horizontal"></i></div>
+          <div class="room-head">
+            <span title="{{ row.room.name }}">{{ row.room.name }}</span>
+            <span class="pill {% if row.status == 'normal' %}pill-ok{% elif row.status == 'warning' %}pill-warn{% elif row.status == 'critical' %}pill-crit{% else %}pill-off{% endif %}">{{ row.status_label }}</span>
+          </div>
+          <div class="room-readings">
+            {% if row.latest %}
+              <span><i class="bi bi-thermometer-half text-danger"></i>{{ row.latest.temperature|floatformat:1 }} °C</span>
+              <span><i class="bi bi-droplet-fill text-primary"></i>{{ row.latest.humidity|floatformat:0 }} %</span>
+              <span><i class="bi bi-sun-fill text-warning"></i>{{ row.latest.light|floatformat:0 }} lux</span>
+            {% else %}<span>No readings yet</span>{% endif %}
+          </div>
+        </a>
+        {% empty %}<div class="small-muted">No laboratories have been added yet.</div>{% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-12 col-xl-4 d-flex flex-column gap-3">
+    <section class="card p-3" id="env-summary">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="card-title mb-0"><i class="bi bi-tree me-1 text-success"></i>Environment summary</h2>
+        <span class="small-muted text-truncate" style="max-width:55%">{% if classroom %}{{ classroom.name }}{% else %}No laboratory{% endif %}</span>
+      </div>
+      <div class="gauge-grid">
+        <div class="gauge-tile">
+          <div class="gauge">
+            <svg viewBox="0 0 100 58" aria-hidden="true"><path class="gauge-track" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path><path class="gauge-fill" id="gauge-temperature" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path></svg>
+            <div class="gauge-value"><span id="kpi-temperature">--</span><small>°C</small></div>
+          </div>
+          <div class="gauge-label"><i class="bi bi-thermometer-half"></i> Temperature</div>
+        </div>
+        <div class="gauge-tile">
+          <div class="gauge">
+            <svg viewBox="0 0 100 58" aria-hidden="true"><path class="gauge-track" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path><path class="gauge-fill" id="gauge-humidity" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path></svg>
+            <div class="gauge-value"><span id="kpi-humidity">--</span><small>%</small></div>
+          </div>
+          <div class="gauge-label"><i class="bi bi-droplet-half"></i> Humidity</div>
+        </div>
+        <div class="gauge-tile">
+          <div class="gauge">
+            <svg viewBox="0 0 100 58" aria-hidden="true"><path class="gauge-track" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path><path class="gauge-fill" id="gauge-light" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path></svg>
+            <div class="gauge-value"><span id="kpi-light">--</span><small>lux</small></div>
+          </div>
+          <div class="gauge-label"><i class="bi bi-sun"></i> Light</div>
+        </div>
+        <div class="gauge-tile">
+          <div class="gauge">
+            <svg viewBox="0 0 100 58" aria-hidden="true"><path class="gauge-track" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path><path class="gauge-fill" id="gauge-noise" pathLength="100" d="M10 52 A40 40 0 0 1 90 52"></path></svg>
+            <div class="gauge-value"><span id="kpi-noise">--</span><small>dB</small></div>
+          </div>
+          <div class="gauge-label"><i class="bi bi-volume-up"></i> Noise</div>
+        </div>
+      </div>
+      <div class="aq-row mt-3">
+        <div class="aq-main"><i id="kpi-aq-icon" class="bi bi-leaf-fill text-success"></i><span id="kpi-air" class="fw-semibold">--</span></div>
+        <div class="aq-bar"><div id="aq-bar-fill" style="width:0%"></div></div>
+      </div>
+      <div class="small-muted mt-1">Air quality uses the worst of CO₂, PM2.5 and VOC.</div>
+      <div class="fire-row mt-3">
+        <i class="bi bi-fire"></i>
+        <div>
+          <div class="small-muted">Smoke / fire</div>
+          {% if overview.fire_open %}
+            <div class="fw-semibold text-danger">{{ overview.fire_open }} open smoke or fire report{{ overview.fire_open|pluralize }}</div>
+          {% else %}
+            <div class="fw-semibold text-success">No smoke or fire reported</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="card p-3 flex-grow-1" id="ai-insight">
+      <h2 class="card-title"><i class="bi bi-cpu me-1 text-primary"></i>AI/ML insight</h2>
+      <div class="insight-glow"><i class="bi bi-cpu"></i></div>
+      <div class="d-flex align-items-center gap-2">
+        <i id="verdict-icon" class="bi bi-hourglass-split fs-4 text-secondary"></i>
+        <span id="verdict-title" class="fw-semibold">Waiting for the detector…</span>
+        <span id="verdict-face" class="ms-1"></span>
+      </div>
+      <div id="verdict-text" class="small-muted mt-1"></div>
+      <div class="ai-summary-box mt-3">
+        <div class="small-muted text-uppercase fw-semibold mb-1" style="letter-spacing:.5px">AI assistant summary</div>
+        <div id="ai-summary">Waiting for data…</div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- 3. Real-time graphs and alerts -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-8">
+    <section class="card p-3 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+          <h2 class="card-title mb-0"><i class="bi bi-graph-up-arrow me-1 text-info"></i>Real-time sensor graphs</h2>
+          <div class="small-muted">{% if classroom %}{{ classroom.name }} · averaged per minute, 5 or 15 minutes on longer ranges{% else %}Add a laboratory to see live graphs{% endif %}</div>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" id="range-buttons" aria-label="Time range">
+          <button type="button" class="btn btn-outline-primary active" data-hours="1">1h</button>
+          <button type="button" class="btn btn-outline-primary" data-hours="6">6h</button>
+          <button type="button" class="btn btn-outline-primary" data-hours="24">24h</button>
+        </div>
+      </div>
+      <div style="height:280px"><canvas id="env-trend" aria-label="Temperature, humidity, light and noise over time"></canvas></div>
+    </section>
+  </div>
+  <div class="col-12 col-xl-4">
+    <section class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="card-title mb-0"><i class="bi bi-bell me-1 text-danger"></i>Alerts &amp; notifications</h2>
+        <a class="small" href="{% url 'incidents' %}">View all →</a>
+      </div>
+      {% for inc in overview.recent_incidents %}
+        <a class="notice notice-{{ inc.severity }}" href="{% url 'incident_detail' inc.code %}">
+          <div class="notice-head"><span class="fw-semibold">{{ inc.problem|truncatechars:60 }}</span><span class="small-muted text-nowrap">{{ inc.detected_at|time:"H:i" }}</span></div>
+          <div class="small-muted">{{ inc.classroom.code }} · {{ inc.get_severity_display }} · {{ inc.detected_at|timesince }} ago</div>
+        </a>
+      {% empty %}<div class="small-muted">No alerts have been reported.</div>{% endfor %}
+      <div class="admin-activity border-top mt-2 pt-2">
+        <div class="small fw-semibold mb-1">Latest room activity</div>
+        {% for activity in overview.recent_activities|slice:":3" %}
+          <div class="small py-1"><strong>{{ activity.classroom.code }}</strong> · {{ activity.message|truncatechars:70 }} <span class="small-muted">· {{ activity.created_at|timesince }} ago</span></div>
+        {% empty %}<span class="small-muted">No room updates yet.</span>{% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- 4. Rooms status, performance and quick actions -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-6 col-xl-3">
     <section class="card p-3 h-100 admin-status-card">
-      <h2 class="card-title"><i class="bi bi-pie-chart me-1 text-primary"></i>Laboratory rooms overview</h2>
+      <h2 class="card-title"><i class="bi bi-pie-chart me-1 text-info"></i>Rooms status</h2>
       <div class="admin-status-chart"><canvas id="room-status-chart" aria-label="Rooms by status"></canvas></div>
       <div class="admin-status-legend">
         <span><i class="status-swatch status-normal"></i>Normal <b>{{ overview.status_counts.normal }}</b></span>
@@ -67,45 +226,36 @@
       </div>
     </section>
   </div>
-  <div class="col-12 col-lg-4">
+  <div class="col-12 col-md-6 col-xl-5">
     <section class="card p-3 h-100">
       <h2 class="card-title"><i class="bi bi-graph-up me-1 text-primary"></i>Room performance · last 7 days</h2>
       <div style="height:230px"><canvas id="performance-chart" aria-label="Rooms by status over the last 7 days"></canvas></div>
       {{ overview.performance|json_script:"performance-data" }}
     </section>
   </div>
-  <div class="col-12 col-lg-4">
-    <section class="card p-3 h-100 admin-alert-card">
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <h2 class="card-title mb-0"><i class="bi bi-bell me-1 text-danger"></i>Recent alerts</h2>
-        <a class="small" href="{% url 'incidents' %}">View all →</a>
+  <div class="col-12 col-xl-4">
+    <section class="card p-3 h-100">
+      <h2 class="card-title"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Quick actions</h2>
+      {% if user.is_staff %}
+      <div class="cmd-actions">
+        <a class="btn" href="{% url 'reports' %}"><i class="bi bi-file-earmark-bar-graph text-info me-2"></i>Generate report</a>
+        <a class="btn" href="{% url 'report_downloads' %}"><i class="bi bi-file-earmark-arrow-down text-info me-2"></i>Download PDF / Excel</a>
+        <a class="btn" href="{% url 'room_account_create' %}"><i class="bi bi-person-plus text-info me-2"></i>Create room account</a>
+        <a class="btn" href="{% url 'maintenance' %}"><i class="bi bi-tools text-info me-2"></i>Book maintenance</a>
+        <a class="btn" href="{% url 'devices' %}"><i class="bi bi-cpu text-info me-2"></i>Manage equipment</a>
+        <a class="btn btn-wide" href="{% url 'room_management' %}"><i class="bi bi-door-open text-info me-2"></i>Manage rooms</a>
       </div>
-      {% for inc in overview.recent_incidents %}
-        <div class="d-flex justify-content-between align-items-start gap-2 py-2 border-top">
-          <div>
-            <span class="pill {% if inc.severity == 'critical' %}pill-crit{% else %}pill-warn{% endif %}">{{ inc.get_severity_display }}</span>
-            <span class="fw-semibold ms-1">{{ inc.problem }}</span>
-            <div class="small-muted mt-1">{{ inc.classroom.code }} · {{ inc.detected_at|date:"d M Y, H:i" }}</div>
-          </div>
-          <a class="small text-nowrap" href="{% url 'incident_detail' inc.code %}">Review</a>
-        </div>
-      {% empty %}<div class="small-muted border-top pt-3">No incidents have been reported.</div>{% endfor %}
-      <div class="admin-activity border-top mt-2 pt-2">
-        <div class="small fw-semibold mb-1">Latest room activity</div>
-        {% for activity in overview.recent_activities|slice:":2" %}
-          <div class="d-flex justify-content-between gap-2 small py-1">
-            <span><strong>{{ activity.classroom.code }}</strong> · {{ activity.message|truncatechars:72 }}</span>
-            <span class="small-muted text-nowrap">{{ activity.created_at|timesince }} ago</span>
-          </div>
-        {% empty %}<span class="small-muted">No room updates yet.</span>{% endfor %}
-      </div>
+      {% else %}
+      <p class="small-muted mb-0">Sign in as an administrator to generate reports and manage rooms.</p>
+      {% endif %}
     </section>
   </div>
 </div>
 
+<!-- 5. All laboratories -->
 <div class="row g-3 mb-3">
-  <div class="col-12 {% if user.is_staff %}col-xl-9{% else %}col-xl-12{% endif %}">
-    <section class="card p-3 h-100">
+  <div class="col-12">
+    <section class="card p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="card-title mb-0"><i class="bi bi-buildings me-1 text-primary"></i>All laboratories</h2>
         {% if user.is_staff %}<a class="btn btn-sm btn-primary" href="{% url 'room_management' %}"><i class="bi bi-plus-lg me-1"></i>Manage rooms</a>{% endif %}
@@ -135,17 +285,13 @@
       </div>
     </section>
   </div>
-  {% if user.is_staff %}
-  <div class="col-12 col-xl-3">
-    <section class="card p-3 h-100 admin-quick-actions">
-      <h2 class="card-title"><i class="bi bi-lightning-charge-fill me-1 text-success"></i>Quick actions</h2>
-      <a class="btn btn-light text-start" href="{% url 'reports' %}"><i class="bi bi-file-earmark-bar-graph text-primary me-2"></i>Generate report</a>
-      <a class="btn btn-light text-start" href="{% url 'room_account_create' %}"><i class="bi bi-person-plus text-primary me-2"></i>Create room account</a>
-      <a class="btn btn-light text-start" href="{% url 'maintenance' %}"><i class="bi bi-tools text-primary me-2"></i>Book maintenance</a>
-      <a class="btn btn-light text-start" href="{% url 'devices' %}"><i class="bi bi-cpu text-primary me-2"></i>Manage equipment</a>
-    </section>
-  </div>
-  {% endif %}
+</div>
+
+{% if classroom %}
+<!-- 6. Selected laboratory: live detail, controls and AI explanations -->
+<div class="mt-4 mb-2">
+  <h2 class="h5 mb-0">Selected laboratory: {{ classroom.name }} <span class="small-muted">({{ classroom.code }})</span></h2>
+  <div class="small-muted">Live readings, device control and AI details for this room. Choose another room from the overview above or the selector at the top.</div>
 </div>
 
 <!-- Incidents: one entry per problem, opened, escalated and closed automatically -->
@@ -155,43 +301,6 @@
     {% if user.is_staff %}<a class="small" href="{% url 'incidents' %}?room={{ classroom.code }}">All incidents →</a>{% endif %}
   </div>
   <div id="incident-list" class="mt-1"></div>
-</div>
-
-<div class="row g-3 mb-3" id="kpis">
-  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-thermometer-half text-danger"></i><div class="kpi-val"><span id="kpi-temperature">--</span> °C</div><div class="small-muted">Temperature</div></div></div>
-  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-droplet-fill text-primary"></i><div class="kpi-val"><span id="kpi-humidity">--</span> %</div><div class="small-muted">Humidity</div></div></div>
-  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-sun-fill text-warning"></i><div class="kpi-val"><span id="kpi-light">--</span> lux</div><div class="small-muted">Light</div></div></div>
-  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-soundwave text-primary"></i><div class="kpi-val"><span id="kpi-noise">--</span> dB</div><div class="small-muted">Noise</div></div></div>
-  <div class="col-12 col-md"><div class="card kpi p-3 h-100"><i class="bi bi-leaf-fill text-success" id="kpi-aq-icon"></i><div class="kpi-val" id="kpi-air">--</div><div class="small-muted">Air Quality</div></div></div>
-</div>
-
-<div class="row g-3 mb-3">
-  <div class="col-12 col-lg-8">
-    <div class="card p-3 h-100">
-      <h2 class="h6 mb-2">Environmental Trends</h2>
-      <div style="height:240px"><canvas id="env-trend"></canvas></div>
-    </div>
-  </div>
-  <div class="col-12 col-lg-4">
-    <div class="card p-3 h-100">
-      <h2 class="h6 mb-0 pb-2 border-bottom">AI Recommendation</h2>
-      <div class="text-center d-flex flex-column justify-content-center flex-grow-1 py-3">
-        <div class="d-flex align-items-center justify-content-center gap-2">
-          <i id="verdict-icon" class="bi bi-hourglass-split fs-2 text-secondary"></i>
-          <span id="verdict-title" class="fs-5 fw-semibold">Waiting for the detector…</span>
-        </div>
-        <div id="verdict-text" class="small-muted mt-1"></div>
-        <div id="verdict-face" class="verdict-face mt-2"></div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="toast-container position-fixed bottom-0 end-0 p-3">
-  <div id="new-toast" class="toast align-items-center text-bg-primary border-0" role="status" aria-live="polite">
-    <div class="d-flex"><div class="toast-body" id="new-toast-body">New reading received</div>
-      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>
-  </div>
 </div>
 
 <div class="d-flex align-items-center gap-2 mb-3 small-muted">
@@ -289,7 +398,7 @@
         <div class="icon-lg"><i class="bi bi-robot"></i></div>
         <div>
           <div class="small-muted text-uppercase fw-semibold" style="letter-spacing:.5px">AI assistant summary</div>
-          <div id="ai-summary" class="fs-6">Waiting for data…</div>
+          <div id="ai-summary-detail" class="fs-6">Waiting for data…</div>
         </div>
       </div>
     </div>
@@ -397,17 +506,40 @@
   {% endif %}
 </div>
 
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="new-toast" class="toast align-items-center text-bg-primary border-0" role="status" aria-live="polite">
+    <div class="d-flex"><div class="toast-body" id="new-toast-body">New reading received</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>
+  </div>
+</div>
+
 {{ thresholds|json_script:"thresholds-data" }}
 {{ latest|json_script:"latest-data" }}
 {{ labels|json_script:"labels-data" }}
 {{ alert_settings|json_script:"alert-settings-data" }}
 {{ open_incidents|json_script:"incidents-data" }}
+{% else %}
+<div class="card p-4 mt-3">
+  <h2 class="h5">No classrooms yet</h2>
+  <p class="mb-0">Run <code>python manage.py setup_demo</code>, then start the ESP32 simulation or <code>python tools/simulate_esp32.py</code>.</p>
+</div>
 {% endif %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+// Chart colours for the dark control room (applies to every chart on this page)
+Chart.defaults.color = '#9fb0c8';
+Chart.defaults.borderColor = 'rgba(148, 163, 184, .14)';
+
+function tickClock() {
+  const clock = document.getElementById('clock');
+  if (clock) clock.textContent = new Date().toLocaleString([], {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'});
+}
+tickClock();
+setInterval(tickClock, 1000);
+
 const roomStatusCanvas = document.getElementById('room-status-chart');
 if (roomStatusCanvas) {
   new Chart(roomStatusCanvas, {
@@ -527,7 +659,7 @@ function render(d) {
   if (d.open_alerts !== undefined) document.getElementById('alert-count').textContent = d.open_alerts;
 }
 
-// ---------- Header tiles + AI recommendation (top of the screen)
+// ---------- Environment summary gauges, air quality bar and AI verdict (the selected room, live)
 const AQ_WORD = {good: ['Good', 'text-success', 'bi-leaf-fill'], warning: ['Moderate', 'text-warning', 'bi-cloud-haze2-fill'],
                  critical: ['Poor', 'text-danger', 'bi-exclamation-triangle-fill']};
 const RANK = {good: 0, warning: 1, critical: 2};
@@ -536,6 +668,16 @@ const VERDICT = {
   Moderate: ['Needs attention', null, 'bi-exclamation-circle-fill text-warning', '😐'],
   Poor: ['Action needed!', null, 'bi-x-circle-fill text-danger', '☹️'],
 };
+const GAUGE_RANGE = {temperature: [0, 40], humidity: [0, 100], light: [0, 1000], noise: [30, 100]};
+const GAUGE_COLOR = {good: '#22c55e', warning: '#f59e0b', critical: '#ef4444'};
+
+function setGauge(p, value, status) {
+  const [lo, hi] = GAUGE_RANGE[p];
+  const arc = document.getElementById('gauge-' + p);
+  const share = value == null || Number.isNaN(value) ? 0 : Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
+  arc.style.strokeDashoffset = (100 - share * 100).toFixed(1);
+  arc.style.stroke = GAUGE_COLOR[status] || '#60a5fa';
+}
 
 function renderHero(d) {
   const fmt = (p, digits) => d.parameters[p] ? Number(d.parameters[p].value).toFixed(digits) : '--';
@@ -543,39 +685,67 @@ function renderHero(d) {
   document.getElementById('kpi-humidity').textContent = fmt('humidity', 0);
   document.getElementById('kpi-light').textContent = fmt('light', 0);
   document.getElementById('kpi-noise').textContent = fmt('noise', 0);
+  for (const p of ['temperature', 'humidity', 'light', 'noise']) {
+    const info = d.parameters[p];
+    setGauge(p, info ? Number(info.value) : null, info ? info.status : null);
+  }
   // Air quality = worst of CO₂, PM2.5 and VOC (whichever sensors are fitted)
   const aq = ['air_quality', 'pm25', 'voc_index'].map(p => d.parameters[p]).filter(Boolean)
     .reduce((worst, x) => RANK[x.status] > RANK[worst] ? x.status : worst, 'good');
   const [word, color, icon] = AQ_WORD[aq];
   const air = document.getElementById('kpi-air');
-  air.textContent = word; air.className = 'kpi-val ' + color;
+  air.textContent = word; air.className = color;
   document.getElementById('kpi-aq-icon').className = 'bi ' + icon + ' ' + color;
+  const bar = document.getElementById('aq-bar-fill');
+  bar.className = 'aq-fill aq-' + aq;
+  bar.style.width = {good: '28%', warning: '60%', critical: '92%'}[aq];
 
   const [title, text, vIcon, face] = VERDICT[d.rule_status] || VERDICT.Moderate;
-  document.getElementById('verdict-icon').className = 'bi fs-2 ' + vIcon;
+  document.getElementById('verdict-icon').className = 'bi fs-4 ' + vIcon;
   document.getElementById('verdict-title').textContent = title;
   document.getElementById('verdict-text').textContent = text || d.recommendations[0] || '';
   document.getElementById('verdict-face').textContent = face;
 }
 
+// Real-time graph of the selected room: 1 h, 6 h or 24 h, averaged by the server into buckets.
+const ENV_SERIES = [
+  ['temperature', 'Temperature (°C)', '#ef4444'],
+  ['humidity', 'Humidity (%)', '#3b82f6'],
+  ['light', 'Light (lux)', '#f59e0b'],
+  ['noise', 'Noise (dB)', '#a855f7'],
+];
 let envChart;
-async function refreshEnvChart() {
+let envHours = 1;
+let envFetchedAt = 0;
+async function refreshEnvChart(force) {
+  // Readings arrive every few seconds, so the graph is redrawn at most every 15 s unless the range changed.
+  if (!force && Date.now() - envFetchedAt < 15000) return;
+  envFetchedAt = Date.now();
   try {
-    const res = await fetch('/api/readings/?limit=30&classroom=' + encodeURIComponent(ROOM));
+    const res = await fetch('/api/readings/?hours=' + envHours + '&classroom=' + encodeURIComponent(ROOM));
     const rows = (await res.json()).readings;
-    const labels = rows.map(r => new Date(r.timestamp).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}));
-    const series = [['temperature', 'Temperature', '#dc3545'], ['humidity', 'Humidity', '#0d6efd'], ['noise', 'Noise', '#198754']]
-      .map(([k, label, color]) => ({label, data: rows.map(r => r[k]), borderColor: color, backgroundColor: color,
-                                    tension: .3, borderWidth: 2, pointRadius: 2}));
+    const longRange = envHours > 6;
+    const labels = rows.map(r => new Date(r.timestamp).toLocaleString([], longRange
+      ? {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}
+      : {hour: '2-digit', minute: '2-digit'}));
+    const series = ENV_SERIES.map(([k, label, color]) => ({label, data: rows.map(r => r[k]), borderColor: color,
+                                                          backgroundColor: color, tension: .3, borderWidth: 2, pointRadius: 0}));
     if (!envChart) {
       envChart = new Chart(document.getElementById('env-trend'), {
         type: 'line', data: {labels, datasets: series},
         options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
-                  scales: {x: {ticks: {maxTicksLimit: 6}}}, plugins: {legend: {position: 'top'}}}
+                  scales: {x: {ticks: {maxTicksLimit: 8}}}, plugins: {legend: {position: 'top', labels: {usePointStyle: true}}}}
       });
     } else { envChart.data.labels = labels; envChart.data.datasets = series; envChart.update(); }
   } catch (e) { console.warn(e); }
 }
+
+document.querySelectorAll('#range-buttons button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#range-buttons button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  envHours = Number(b.dataset.hours);
+  refreshEnvChart(true);
+}));
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const FC_NAMES = {air_quality: ['CO₂', 'ppm', 0], temperature: ['Temperature', '°C', 1]};
@@ -584,6 +754,7 @@ const ARROW = {rising: 'bi-arrow-up-right text-danger', falling: 'bi-arrow-down-
 function renderAI(d) {
   const ai = d.ai || {};
   document.getElementById('ai-summary').textContent = ai.summary || '—';
+  document.getElementById('ai-summary-detail').textContent = ai.summary || '—';
 
   // Explainable AI
   const fbox = document.getElementById('factors');
@@ -911,7 +1082,7 @@ function onNewReading(d) {
   showBanner(d);
   handleIncidents(d.incidents || [], false);
   refreshChart(); refreshEnvChart();
-  document.querySelectorAll('#kpis .card').forEach(c => { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); });
+  document.querySelectorAll('#env-summary').forEach(c => { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); });
   const time = new Date(d.timestamp).toLocaleTimeString();
   document.getElementById('new-toast-body').textContent = `New reading at ${time} — classroom is ${d.rule_status} (${d.comfort_score}/100)`;
   bootstrap.Toast.getOrCreateInstance(document.getElementById('new-toast'), {delay: 3000}).show();
@@ -942,7 +1113,7 @@ render(initial);
 if (initial) showBanner(initial);
 handleIncidents(initial && initial.incidents ? initial.incidents : openIncidents, true);   // no announcement on load
 refreshChart();
-refreshEnvChart();
+refreshEnvChart(true);
 startStream();
 </script>
 {% endif %}

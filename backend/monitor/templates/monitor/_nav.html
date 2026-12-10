@@ -52,6 +52,17 @@
 {% endif %}
 {% endif %}
 
+{% if nav == 'dashboard' %}
+<div class="powered-box">
+  <div class="title">Project powered by</div>
+  <div class="icons">
+    <span><i class="bi bi-wifi"></i>IoT</span>
+    <span><i class="bi bi-cpu"></i>AI/ML</span>
+    <span><i class="bi bi-motherboard"></i>ESP32</span>
+  </div>
+  <div class="tagline">Smart • Safe • Connected</div>
+</div>
+{% endif %}
 <div class="sidebar-footer">
   {{ site.organisation }}<br>
   <span class="live-dot" style="width:7px;height:7px;vertical-align:middle"></span> Live monitoring

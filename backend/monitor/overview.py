@@ -109,6 +109,7 @@ def fleet_overview():
         'devices_offline': devices.count() - online,
         'channels_reporting': sum(row['channels'] for row in rows),
         'open_incidents': Incident.objects.filter(status__in=OPEN_STATES).count(),
+        'fire_open': Incident.objects.filter(status__in=OPEN_STATES, category='fire').count(),
         'incidents_total': Incident.objects.count(),
         'maintenance_pending': MaintenanceRequest.objects.exclude(status='completed').count(),
         'recent_incidents': Incident.objects.select_related('classroom').order_by('-detected_at')[:6],

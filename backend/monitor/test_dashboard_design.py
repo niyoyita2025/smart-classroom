@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Classroom, Incident, RoomAccount
+from .models import Classroom, Incident, RoomAccount, SensorReading
 from .overview import performance_week
 
 PASSWORD = 'pw-12345'
@@ -79,3 +79,34 @@ class DashboardDesignTests(TestCase):
             self.assertContains(response, f'data-metric="{metric}"')
         self.assertContains(response, 'class="card overflow-hidden mt-3 client-camera"')
         self.assertContains(response, 'No camera is connected to this room')
+
+    def test_admin_dashboard_has_the_command_layout(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse('dashboard'))
+        for marker in ('Live classroom overview', 'Environment summary', 'AI/ML insight', 'Real-time sensor graphs',
+                       'Alerts &amp; notifications', 'Rooms status', 'Quick actions', 'Project powered by',
+                       'id="gauge-temperature"', 'id="range-buttons"', 'data-hours="24"', 'fire-row'):
+            self.assertContains(response, marker)
+
+
+class WindowedReadingsTests(TestCase):
+    def setUp(self):
+        self.room = Classroom.objects.create(code='NYA-W101', name='Lab W101')
+        now = timezone.now()
+        for minutes_ago, temperature in [(5, 20.0), (6, 22.0), (200, 30.0)]:
+            SensorReading.objects.create(classroom=self.room, temperature=temperature, humidity=50, light=300,
+                                         noise=40, air_quality=600, timestamp=now - timedelta(minutes=minutes_ago))
+
+    def test_one_hour_window_leaves_out_older_readings(self):
+        response = self.client.get(reverse('api_readings'), {'classroom': 'NYA-W101', 'hours': 1})
+        self.assertEqual(response.status_code, 200)
+        temperatures = [row['temperature'] for row in response.json()['readings']]
+        self.assertEqual(temperatures, [22.0, 20.0])   # oldest first, the 200-minute-old reading is not included
+
+    def test_day_window_keeps_every_reading_in_buckets(self):
+        response = self.client.get(reverse('api_readings'), {'classroom': 'NYA-W101', 'hours': 24})
+        body = response.json()
+        self.assertEqual(body['hours'], 24)
+        temperatures = [row['temperature'] for row in body['readings']]
+        self.assertIn(30.0, temperatures)
+        self.assertLessEqual(len(body['readings']), 96)   # at most one bucket per 15 minutes
