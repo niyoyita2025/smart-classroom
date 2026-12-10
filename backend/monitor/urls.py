@@ -53,6 +53,7 @@ urlpatterns = [
     path('downloads/', dash_views.reports_dashboard, name='report_downloads'),
     path('incidents/<str:code>/', views.incident_detail, name='incident_detail'),
     path('settings/', views.settings_page, name='settings'),
+    path('settings/alarm-sound/', views.alarm_sound, name='alarm_sound'),
 
     path('account/profile/', views.account_profile, name='account_profile'),
     path('account/password/', views.account_password, name='account_password'),
