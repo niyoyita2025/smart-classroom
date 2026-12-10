@@ -30,8 +30,8 @@
 <a class="side-link sl-white {% if nav == 'downloads' %}active{% endif %}" href="{% url 'report_downloads' %}"><i class="bi bi-file-earmark-text-fill"></i>Reports</a>
 <a class="side-link sl-teal {% if nav == 'reports' %}active{% endif %}" href="{% url 'reports' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-diagram-3-fill"></i>Analytics (AI/ML)</a>
 <a class="side-link sl-white {% if nav == 'settings' %}active{% endif %}" href="{% url 'settings' %}"><i class="bi bi-gear-fill"></i>Settings</a>
-<a class="side-link sl-sky {% if nav == 'users' %}active{% endif %}" href="{% url 'admin:index' %}"><i class="bi bi-people-fill"></i>Users</a>
-<a class="side-link sl-white {% if nav == 'history' %}active{% endif %}" href="{% url 'history' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-file-earmark-text-fill"></i>Forms &amp; Logs</a>
+<a class="side-link sl-sky {% if nav == 'users' %}active{% endif %}" href="{% url 'users_dashboard' %}"><i class="bi bi-people-fill"></i>Users</a>
+<a class="side-link sl-white {% if nav == 'forms' or nav == 'history' %}active{% endif %}" href="{% url 'forms_logs' %}"><i class="bi bi-file-earmark-text-fill"></i>Forms &amp; Logs</a>
 <a class="side-link sl-white {% if nav == 'about' %}active{% endif %}" href="{% url 'about' %}"><i class="bi bi-info-circle-fill"></i>About</a>
 <details class="side-more">
   <summary class="side-link sl-muted"><i class="bi bi-three-dots"></i>More pages</summary>
