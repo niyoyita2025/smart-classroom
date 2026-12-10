@@ -1,0 +1,104 @@
+{% extends 'monitor/base.html' %}
+{% load static %}
+{% block title %}Alerts Dashboard{% endblock %}
+{% block body_attrs %} data-theme="dark" data-bs-theme="dark" class="command-page"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'monitor/css/dashboards.css' %}">{% endblock %}
+{% block heading %}<i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Alerts Dashboard{% endblock %}
+{% block subheading %}<div class="page-sub">Monitor and manage all emergency alerts in real-time</div>{% endblock %}
+
+{% block content %}
+<div class="dash dp">
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-red"><div class="cmd-tile-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+    <div><div class="cmd-tile-label">Total Alerts</div><div class="cmd-tile-value">{{ total }}</div><div class="cmd-tile-foot"><span class="up">↑ +{{ new_today }}</span> today</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-orange"><div class="cmd-tile-icon"><i class="bi bi-fire"></i></div>
+    <div><div class="cmd-tile-label">Critical Alerts</div><div class="cmd-tile-value">{{ critical }}</div><div class="cmd-tile-foot">open now</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-blue"><div class="cmd-tile-icon"><i class="bi bi-exclamation-circle-fill"></i></div>
+    <div><div class="cmd-tile-label">Warning Alerts</div><div class="cmd-tile-value">{{ warning }}</div><div class="cmd-tile-foot">open now</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-green"><div class="cmd-tile-icon"><i class="bi bi-check-circle-fill"></i></div>
+    <div><div class="cmd-tile-label">Resolved Today</div><div class="cmd-tile-value">{{ resolved_today }}</div><div class="cmd-tile-foot">closed today</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-4"><section class="dp-card">
+    <h2><i class="bi bi-bell-fill text-danger"></i>Alert Statistics</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <div class="dp-donut" style="--g:{{ stat_gradient }}"><div><b>{{ stat_total }}</b><span>Total</span></div></div>
+      <div class="dp-legend">{% for l in stat_legend %}<div><i style="background:{{ l.colour }}"></i>{{ l.label }}<b>{{ l.value }} ({{ l.pct }}%)</b></div>{% endfor %}</div>
+    </div>
+  </section></div>
+  <div class="col-12 col-lg-5"><section class="dp-card">
+    <h2><i class="bi bi-bar-chart-fill"></i>Alerts Trend (Last 24 Hours)</h2>
+    <div class="dp-chart sm"><canvas data-dp-src="trend-data" data-dp-type="line" aria-label="Alerts in the last 24 hours"></canvas></div>
+    {{ trend|json_script:"trend-data" }}
+  </section></div>
+  <div class="col-12 col-lg-3"><section class="dp-card">
+    <h2><i class="bi bi-geo-alt-fill text-danger"></i>Alerts by Room</h2>
+    {% if room_bars %}
+    <div class="dp-bars">{% for b in room_bars %}<div><b>{{ b.n }}</b><span class="bar" style="height:{{ b.h }}%;background:{{ b.colour }}"></span><em>{{ b.code }}<br>({{ b.name|truncatechars:12 }})</em></div>{% endfor %}</div>
+    {% else %}<div class="dp-muted py-4 text-center">No alerts recorded yet.</div>{% endif %}
+  </section></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-8"><section class="dp-card">
+    <h2><i class="bi bi-list-ul"></i>Recent Alerts <a class="btn btn-sm btn-primary ms-auto" href="{% url 'incidents' %}">View All Alerts →</a></h2>
+    <div class="table-responsive"><table class="dp-table">
+      <thead><tr><th>#</th><th>Time</th><th>Room</th><th>Alert Type</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for r in recent %}
+        <tr><td>{{ r.n }}</td><td class="text-nowrap">{{ r.time|date:"M d, H:i" }}</td><td>{{ r.inc.classroom.name }}</td><td>{{ r.inc.problem|truncatechars:42 }}</td>
+          <td><span class="dp-b {{ r.sev_cls }}">{{ r.sev_text }}</span></td><td><span class="dp-b {{ r.status_cls }}">{{ r.status_text }}</span></td>
+          <td>{% if r.inc.code %}<a class="dp-view" href="{% url 'incident_detail' r.inc.code %}">View</a>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="7" class="text-center dp-muted py-4">No alerts have been reported.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </section></div>
+  <div class="col-12 col-xl-4"><section class="dp-card">
+    <h2><i class="bi bi-lightning-charge-fill text-warning"></i>Alert Details</h2>
+    {% if detail %}
+      <div class="dp-danger text-start">
+        <div class="fs-6"><i class="bi bi-fire me-2"></i>{{ detail.problem }}</div>
+        <div class="{% if detail.severity == 'critical' %}text-danger{% else %}text-warning{% endif %}">{{ detail.get_severity_display }} Alert</div>
+      </div>
+      <ul class="dp-list mt-3">
+        <li><i class="bi bi-clock"></i>{{ detail.detected_at|date:"M d, Y H:i:s" }}</li>
+        <li><i class="bi bi-geo-alt-fill"></i>{{ detail.classroom.name }}</li>
+        <li><i class="bi bi-cpu"></i>{% if detail.sensor_name %}{{ detail.sensor_name }}{% else %}{{ detail.get_category_display }}{% endif %}{% if detail.actual_value is not None %} · {{ detail.actual_value|floatformat:1 }} {{ detail.unit }}{% endif %}</li>
+      </ul>
+      <div class="dp-danger mt-3 small">{% if detail.status == 'resolved' %}Resolved — no action needed.{% elif detail.category == 'fire' %}Evacuate the room and inform the emergency team immediately!{% else %}Check the room and inform the responsible person.{% endif %}</div>
+      <div class="d-flex gap-2 mt-3">
+        {% if detail.code %}<a class="btn btn-primary flex-fill" href="{% url 'incident_detail' detail.code %}"><i class="bi bi-check2 me-1"></i>Acknowledge</a>{% endif %}
+        <a class="btn btn-danger flex-fill" href="{% url 'emergency_new' %}"><i class="bi bi-telephone-fill me-1"></i>Send Alert</a>
+      </div>
+    {% else %}<div class="dp-muted py-4 text-center">No alerts to show.</div>{% endif %}
+  </section></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-md-6 col-xl-3"><section class="dp-card">
+    <h2><i class="bi bi-shield-check text-success"></i>System Health</h2>
+    <div class="d-flex align-items-center gap-3">
+      <div class="dp-ring" style="--p:{% if health is not None %}{{ health }}{% else %}0{% endif %}"><div><b>{% if health is not None %}{{ health }}%{% else %}—{% endif %}</b></div></div>
+      <div><div class="fs-5 fw-bold {% if health is None %}dp-muted{% elif health >= 80 %}text-success{% elif health >= 50 %}text-warning{% else %}text-danger{% endif %}">{% if health is None %}No rooms{% elif health >= 80 %}Healthy{% elif health >= 50 %}Attention{% else %}At risk{% endif %}</div><div class="small dp-muted">of rooms are normal</div></div>
+    </div>
+  </section></div>
+  <div class="col-12 col-md-6 col-xl-3"><section class="dp-card">
+    <h2><i class="bi bi-people-fill"></i>Emergency Response</h2>
+    <div class="fs-4 fw-bold text-success"><i class="bi bi-people-fill me-2"></i>{% if critical %}Respond now{% else %}Team Ready{% endif %}</div>
+    <div class="small dp-muted mt-2"><span class="dp-dot" style="background:#22c55e"></span> Response time: {% if response is not None %}{{ response }} min (average){% else %}no responses logged yet{% endif %}</div>
+  </section></div>
+  <div class="col-12 col-md-6 col-xl-3"><section class="dp-card">
+    <h2><i class="bi bi-lightning-charge-fill text-warning"></i>Quick Actions</h2>
+    <div class="dp-qa"><a class="q-red" href="{% url 'emergency_new' %}"><i class="bi bi-megaphone-fill"></i>Broadcast Alert</a>
+      <a class="q-blue" href="{% url 'forms_logs' %}"><i class="bi bi-file-earmark-text-fill"></i>View Logs</a>
+      <a class="q-green" href="{% url 'report_downloads' %}"><i class="bi bi-download"></i>Generate Report</a></div>
+  </section></div>
+  <div class="col-12 col-md-6 col-xl-3"><section class="dp-card">
+    <h2><i class="bi bi-broadcast text-info"></i>Notification Channels</h2>
+    <div class="dp-ch">{% for name, icon, colour, on in channels %}<div><i class="bi {{ icon }}{% if not on %} off{% endif %}" style="color:{{ colour }}"></i>{{ name }}<span class="small {% if on %}text-success{% else %}dp-muted{% endif %}">{% if on %}On{% else %}Off{% endif %}</span></div>{% endfor %}</div>
+  </section></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'monitor/js/dashboards.js' %}"></script>{% endblock %}
