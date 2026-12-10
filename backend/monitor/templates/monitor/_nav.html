@@ -23,19 +23,19 @@
 </a>
 
 <div class="nav-section">Monitoring</div>
-<a class="side-link {% if nav == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-speedometer2"></i>Overview</a>
-<a class="side-link {% if nav == 'laboratories' %}active{% endif %}" href="{% url 'laboratories' %}"><i class="bi bi-building"></i>Laboratories</a>
+<a class="side-link {% if nav == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-speedometer2"></i>Dashboard</a>
+<a class="side-link {% if nav == 'laboratories' %}active{% endif %}" href="{% url 'laboratories' %}"><i class="bi bi-display"></i>Live Classroom</a>
+<a class="side-link {% if nav == 'devices' %}active{% endif %}" href="{% url 'devices' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-cpu"></i>Rooms &amp; Sensors</a>
+<a class="side-link {% if nav == 'alerts' %}active{% endif %}" href="{% url 'alerts' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-bell"></i>Alerts{% if open_incident_count %}<span class="count">{{ open_incident_count }}</span>{% endif %}</a>
+{% if user.is_staff %}<a class="side-link {% if nav == 'downloads' %}active{% endif %}" href="{% url 'report_downloads' %}"><i class="bi bi-file-earmark-text"></i>Reports</a>{% endif %}
+<a class="side-link {% if nav == 'reports' %}active{% endif %}" href="{% url 'reports' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-graph-up"></i>Analytics (AI/ML)</a>
+<a class="side-link {% if nav == 'history' %}active{% endif %}" href="{% url 'history' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-journal-text"></i>Forms &amp; Logs</a>
+
+<div class="nav-section">Environment</div>
 <a class="side-link {% if nav == 'env_humidity' %}active{% endif %}" href="{% url 'environment' 'humidity' %}"><i class="bi bi-droplet-half"></i>Humidity</a>
 <a class="side-link {% if nav == 'env_light' %}active{% endif %}" href="{% url 'environment' 'light' %}"><i class="bi bi-sun"></i>Light</a>
 <a class="side-link {% if nav == 'env_noise' %}active{% endif %}" href="{% url 'environment' 'noise' %}"><i class="bi bi-soundwave"></i>Noise</a>
 <a class="side-link {% if nav == 'env_air' %}active{% endif %}" href="{% url 'environment' 'air_quality' %}"><i class="bi bi-wind"></i>Air quality</a>
-<a class="side-link {% if nav == 'history' %}active{% endif %}" href="{% url 'history' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-clock-history"></i>History</a>
-<a class="side-link {% if nav == 'alerts' %}active{% endif %}" href="{% url 'alerts' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-bell"></i>Alerts</a>
-
-<div class="nav-section">Devices & analysis</div>
-<a class="side-link {% if nav == 'devices' %}active{% endif %}" href="{% url 'devices' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-cpu"></i>IoT devices</a>
-<a class="side-link {% if nav == 'reports' %}active{% endif %}" href="{% url 'reports' %}{% if classroom %}?room={{ classroom.code }}{% endif %}"><i class="bi bi-graph-up"></i>Reports &amp; AI</a>
-{% if user.is_staff %}<a class="side-link {% if nav == 'downloads' %}active{% endif %}" href="{% url 'report_downloads' %}"><i class="bi bi-file-earmark-arrow-down"></i>Downloads</a>{% endif %}
 
 {% if user.is_staff %}
 <div class="nav-section">Management</div>
@@ -48,7 +48,7 @@
 <div class="nav-section">My account</div>
 <a class="side-link {% if nav == 'account_profile' %}active{% endif %}" href="{% url 'account_profile' %}"><i class="bi bi-person-circle"></i>Profile</a>
 <a class="side-link {% if nav == 'account_settings' %}active{% endif %}" href="{% url 'account_settings' %}"><i class="bi bi-sliders"></i>My settings</a>
-<a class="side-link" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock"></i>Admin panel</a>
+<a class="side-link" href="{% url 'admin:index' %}"><i class="bi bi-people"></i>Users &amp; admin panel</a>
 {% endif %}
 {% endif %}
 
