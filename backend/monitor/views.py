@@ -36,7 +36,7 @@ from .forms import (VALID_RANGES, EmergencyAlertForm, IncidentActionForm, Incide
                     AccountSettingsForm)
 from .models import (Alert, AuditLog, Classroom, Device, DeviceConnectionLog, Incident, MeasurementStandard,
                      MaintenanceRequest, ResponsiblePerson, RoomAccount, RoomActivity, RoomThreshold,
-                     SensorReading, SystemSettings, ThresholdSetting, UserProfile)
+                     SensorReading, SystemSettings, ThresholdSetting, UserProfile, AlarmSound)
 from .rules import (DEFAULT_THRESHOLDS, LABELS, OPTIONAL_PARAMETERS, PARAMETER_ORDER, REQUIRED_PARAMETERS,
                     SENSOR_NAMES, evaluate_parameter, get_thresholds)
 from .overview import STATUS_LABEL, fleet_overview, room_rows, room_status
@@ -851,9 +851,29 @@ def settings_page(request):
     site = SystemSettings.load()
     if request.method == 'POST':
         form = SystemSettingsForm(request.POST, request.FILES, instance=site)
-        if form.is_valid():
+        sound = request.FILES.get('alarm_file')
+        sound_problem = ''
+        if sound:
+            if not sound.name.lower().endswith(('.mp3', '.wav', '.ogg')):
+                sound_problem = 'The alarm sound must be an MP3, WAV or OGG file.'
+            elif sound.size > 1500000:
+                sound_problem = 'The alarm sound must be smaller than 1.5 MB.'
+        if sound_problem:
+            messages.error(request, sound_problem)
+        elif form.is_valid():
             changed = sorted(form.changed_data)
-            form.save()
+            site_obj = form.save(commit=False)
+            if sound:
+                kinds = {'mp3': 'audio/mpeg', 'wav': 'audio/wav', 'ogg': 'audio/ogg'}
+                AlarmSound.objects.all().delete()
+                AlarmSound.objects.create(audio=sound.read(), content_type=kinds[sound.name.lower().rsplit('.', 1)[-1]])
+                site_obj.alarm_audio_name = sound.name[:120]
+                changed.append('alarm_sound_file')
+            elif request.POST.get('remove_alarm_file') and site_obj.alarm_audio_name:
+                AlarmSound.objects.all().delete()
+                site_obj.alarm_audio_name = ''
+                changed.append('alarm_sound_file')
+            site_obj.save()
             AuditLog.record(request.user, 'settings.saved', 'System settings',
                             'Changed: ' + (', '.join(changed) or 'nothing'))
             messages.success(request, 'Settings saved. They apply to every page straight away.')
@@ -876,6 +896,17 @@ def settings_page(request):
         'session_days': round(settings.SESSION_COOKIE_AGE / 86400),
         'last_audit': AuditLog.objects.order_by('-created_at').first(),
     })
+
+
+@login_required
+def alarm_sound(request):
+    """The custom alarm sound an administrator uploaded on the Settings page."""
+    sound = AlarmSound.objects.first()
+    if sound is None:
+        raise Http404
+    response = HttpResponse(bytes(sound.audio), content_type=sound.content_type)
+    response['Cache-Control'] = 'private, max-age=3600'
+    return response
 
 
 # ------------------------------------------------------------------ incidents (staff)
