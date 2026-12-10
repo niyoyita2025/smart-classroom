@@ -479,3 +479,26 @@ a { color: var(--primary); }
 .dash .qa-orange { background: linear-gradient(135deg, #f97316, #ea580c); }
 .dash .dash-role-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; color: #fff; font-weight: 700;
   background: linear-gradient(90deg, #1d4ed8, #2563eb); box-shadow: 0 6px 16px rgba(37, 99, 235, .45); white-space: nowrap; }
+
+/* Single-room dashboard (room_overview.html) */
+.room-overview .ro-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 18px; border-radius: 14px; color: #fff; background: linear-gradient(90deg, #15803d, #22c55e); box-shadow: 0 10px 24px rgba(2,6,23,.35); }
+.room-overview .ro-banner.ro-warning { background: linear-gradient(90deg, #a16207, #f59e0b); }
+.room-overview .ro-banner.ro-critical { background: linear-gradient(90deg, #991b1b, #ef4444); }
+.room-overview .ro-banner.ro-no_data { background: linear-gradient(90deg, #334155, #64748b); }
+.room-overview .ro-banner-main { display: flex; align-items: center; gap: 12px; }
+.room-overview .ro-banner-main > i { font-size: 2rem; }
+.room-overview .ro-banner-title { font-size: 1.25rem; font-weight: 700; }
+.room-overview .ro-banner-sub { font-size: .85rem; opacity: .9; }
+.room-overview .ro-banner-meta { display: flex; gap: 22px; }
+.room-overview .ro-banner-meta span { display: block; font-size: .72rem; opacity: .8; }
+.room-overview .ro-banner-meta b { font-size: .95rem; }
+.room-overview .ro-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.room-overview .ro-tile { text-align: center; padding: 12px 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+.room-overview .ro-tile > i { font-size: 1.4rem; color: #38bdf8; }
+.room-overview .ro-tile span { display: block; font-size: .75rem; color: var(--muted); }
+.room-overview .ro-tile b { font-size: 1.15rem; }
+.room-overview .ro-alert { padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; border-left: 4px solid #f59e0b; background: var(--bg); }
+.room-overview .ro-alert-critical { border-left-color: #ef4444; }
+.room-overview .qa-grid-wide { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 767px) { .room-overview .ro-tiles, .room-overview .qa-grid-wide { grid-template-columns: repeat(2, 1fr); } }

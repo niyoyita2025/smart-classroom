@@ -1,0 +1,134 @@
+{% extends 'monitor/base.html' %}
+{% block title %}{{ room.name }}{% endblock %}
+{% block body_attrs %} data-theme="dark" data-bs-theme="dark" class="command-page"{% endblock %}
+{% block heading %}{{ room.name }}{% endblock %}
+{% block subheading %}<div class="page-sub">Room dashboard · real-time monitoring</div>{% endblock %}
+
+{% block content %}
+<div class="dash room-overview">
+
+  {# Status banner #}
+  <div class="ro-banner ro-{{ status }} mb-3">
+    <div class="ro-banner-main">
+      <i class="bi {% if status == 'normal' %}bi-check-circle-fill{% elif status == 'warning' %}bi-exclamation-triangle-fill{% elif status == 'critical' %}bi-exclamation-octagon-fill{% else %}bi-question-circle-fill{% endif %}"></i>
+      <div>
+        <div class="ro-banner-title">Room status: {{ status_label|upper }}</div>
+        <div class="ro-banner-sub">{% if latest %}Last reading {{ latest.timestamp|date:"d M Y H:i" }}{% else %}Waiting for the first reading{% endif %}</div>
+      </div>
+    </div>
+    <div class="ro-banner-meta">
+      <div><span>Room code</span><b>{{ room.code }}</b></div>
+      <div><span>Building</span><b>{{ room.building|default:"—" }}</b></div>
+      <div><span>Responsible</span><b>{{ room.responsible.name|default:"Not assigned" }}</b></div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    {# Live readings #}
+    <div class="col-12 col-lg-8">
+      <section class="card p-3 h-100">
+        <h2 class="card-title"><i class="bi bi-broadcast-pin text-info me-1"></i>Live sensor readings</h2>
+        <div class="ro-tiles">
+          <div class="ro-tile"><i class="bi bi-thermometer-half"></i><span>Temperature</span><b>{% if latest %}{{ latest.temperature|floatformat:1 }} °C{% else %}--{% endif %}</b></div>
+          <div class="ro-tile"><i class="bi bi-droplet-half"></i><span>Humidity</span><b>{% if latest %}{{ latest.humidity|floatformat:0 }} %{% else %}--{% endif %}</b></div>
+          <div class="ro-tile"><i class="bi bi-sun-fill"></i><span>Light</span><b>{% if latest %}{{ latest.light|floatformat:0 }} lx{% else %}--{% endif %}</b></div>
+          <div class="ro-tile"><i class="bi bi-volume-up-fill"></i><span>Noise</span><b>{% if latest %}{{ latest.noise|floatformat:0 }} dB{% else %}--{% endif %}</b></div>
+          <div class="ro-tile"><i class="bi bi-wind"></i><span>CO₂</span><b>{% if latest %}{{ latest.air_quality|floatformat:0 }} ppm{% else %}--{% endif %}</b></div>
+          <div class="ro-tile"><i class="bi bi-people-fill"></i><span>Occupied</span><b>{% if latest and latest.occupied is not None %}{% if latest.occupied %}Yes{% else %}No{% endif %}{% else %}--{% endif %}</b></div>
+        </div>
+      </section>
+    </div>
+
+    {# AI analysis #}
+    <div class="col-12 col-lg-4">
+      <section class="card p-3 h-100">
+        <h2 class="card-title"><i class="bi bi-cpu text-primary me-1"></i>AI analysis</h2>
+        {% if latest and latest.ml_status %}
+          <div class="ro-ai-verdict"><b>Prediction:</b> {{ latest.ml_status }}</div>
+          {% if latest.ml_confidence %}<div class="small-muted">Confidence {{ latest.ml_confidence|floatformat:0 }}%</div>{% endif %}
+        {% else %}
+          <div class="small-muted">The AI model has not produced a prediction yet.</div>
+        {% endif %}
+        <div class="small-muted mt-2">Recommendation: {% if status == 'normal' %}keep monitoring, all parameters are within range.{% elif status == 'warning' %}check the parameters marked as warning.{% elif status == 'critical' %}act now, a parameter is outside its safe range.{% else %}no data yet.{% endif %}</div>
+      </section>
+    </div>
+
+    {# Trend #}
+    <div class="col-12 col-lg-8">
+      <section class="card p-3">
+        <h2 class="card-title"><i class="bi bi-graph-up-arrow text-info me-1"></i>Environmental trend (latest readings)</h2>
+        {% if trend %}
+          <div style="height:220px"><canvas id="room-trend" aria-label="Temperature, humidity, light and noise for {{ room.name }}"></canvas></div>
+        {% else %}
+          <div class="small-muted">No readings yet for this room.</div>
+        {% endif %}
+      </section>
+    </div>
+
+    {# Alerts + devices #}
+    <div class="col-12 col-lg-4">
+      <section class="card p-3 mb-3">
+        <h2 class="card-title"><i class="bi bi-bell-fill text-danger me-1"></i>Open alerts</h2>
+        {% for a in alerts %}
+          <div class="ro-alert ro-alert-{{ a.level }}">
+            <b>{{ a.message }}</b>
+            <div class="small-muted">{{ a.created_at|date:"H:i" }}</div>
+          </div>
+        {% empty %}
+          <div class="small-muted">No open alerts.</div>
+        {% endfor %}
+      </section>
+      <section class="card p-3">
+        <h2 class="card-title"><i class="bi bi-cpu text-info me-1"></i>Device</h2>
+        {% for d in devices %}
+          <div class="small"><b>{{ d.device_id }}</b> · {% if d.online %}<span class="text-success">online</span>{% else %}<span class="text-danger">offline</span>{% endif %}</div>
+          <div class="small-muted">IP {{ d.ip_address|default:"—" }} · Wi-Fi {{ d.ssid|default:"—" }}{% if d.last_seen %} · last seen {{ d.last_seen|date:"H:i:s" }}{% endif %}</div>
+        {% empty %}
+          <div class="small-muted">No device registered for this room.</div>
+        {% endfor %}
+      </section>
+    </div>
+  </div>
+
+  {# Quick actions #}
+  <div class="row g-3 mt-1">
+    <div class="col-12">
+      <section class="card p-3">
+        <h2 class="card-title"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Quick actions</h2>
+        <div class="qa-grid qa-grid-wide">
+          <a class="qa-tile qa-blue" href="{% url 'dashboard' %}?room={{ room.code }}"><i class="bi bi-display"></i><span>Full dashboard</span></a>
+          <a class="qa-tile qa-green" href="{% url 'reports' %}"><i class="bi bi-bar-chart-line"></i><span>Download report</span></a>
+          <a class="qa-tile qa-purple" href="{% url 'history' %}?room={{ room.code }}"><i class="bi bi-cpu-fill"></i><span>History and AI</span></a>
+          {% if can_manage %}<a class="qa-tile qa-orange" href="{% url 'emergency_new' %}"><i class="bi bi-bell-fill"></i><span>Send alert</span></a>{% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ trend|json_script:"room-trend-data" }}
+<script>
+(function () {
+  const el = document.getElementById('room-trend');
+  if (!el || !window.Chart) return;
+  const rows = JSON.parse(document.getElementById('room-trend-data').textContent);
+  new Chart(el, {
+    type: 'line',
+    data: {
+      labels: rows.map(r => new Date(r.t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})),
+      datasets: [
+        {label: 'Temperature', data: rows.map(r => r.temperature), borderColor: '#f87171', tension: .35, pointRadius: 0},
+        {label: 'Humidity', data: rows.map(r => r.humidity), borderColor: '#38bdf8', tension: .35, pointRadius: 0},
+        {label: 'Light', data: rows.map(r => r.light), borderColor: '#facc15', tension: .35, pointRadius: 0},
+        {label: 'Noise', data: rows.map(r => r.noise), borderColor: '#a78bfa', tension: .35, pointRadius: 0}
+      ]
+    },
+    options: {responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+      plugins: {legend: {labels: {color: '#cbd5e1'}}},
+      scales: {x: {ticks: {color: '#94a3b8'}}, y: {ticks: {color: '#94a3b8'}}}}
+  });
+})();
+</script>
+{% endblock %}

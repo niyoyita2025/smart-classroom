@@ -101,6 +101,28 @@ def room_dashboard(request):
     })
 
 
+def room_overview(request, code):
+    """One laboratory on one page: status, live readings, trend, AI, alerts and device. Read-only, public."""
+    room = get_object_or_404(Classroom.objects.select_related('responsible'), code=code)
+    latest = room.readings.select_related('device').first()
+    status, _ = room_status(room)
+    devices = list(room.devices.all())
+    rows = room.readings.order_by('-timestamp').values('timestamp', 'temperature', 'humidity', 'light', 'noise')[:60]
+    trend = [
+        {'t': _iso(r['timestamp']), 'temperature': r['temperature'], 'humidity': r['humidity'],
+         'light': r['light'], 'noise': r['noise']}
+        for r in reversed(list(rows))
+    ]
+    return render(request, 'monitor/room_overview.html', {
+        'room': room, 'latest': latest, 'status': status,
+        'status_label': STATUS_LABEL.get(status, 'Offline'),
+        'alerts': room.alerts.filter(resolved=False)[:4],
+        'open_incidents': room.incidents.exclude(status='resolved')[:4],
+        'devices': devices, 'device_online': any(d.online for d in devices),
+        'trend': trend, 'nav': 'dashboard', 'can_manage': request.user.is_staff,
+    })
+
+
 def _iso(value):
     return timezone.localtime(value).isoformat() if value else None
 

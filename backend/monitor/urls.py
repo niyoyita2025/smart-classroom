@@ -33,6 +33,7 @@ urlpatterns = [
     path('maintenance/', views.maintenance_list, name='maintenance'),
     path('maintenance/<int:pk>/', views.maintenance_update, name='maintenance_update'),
     path('laboratories/', views.laboratories, name='laboratories'),
+    path('rooms/<str:code>/', views.room_overview, name='room_overview'),
     path('environment/<str:parameter>/', views.environment, name='environment'),
     path('search/', views.search, name='search'),
     path('history/', views.history, name='history'),
