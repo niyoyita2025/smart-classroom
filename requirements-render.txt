@@ -1,0 +1,9 @@
+# Runtime dependencies for the Render deployment (no notebook/pandas/matplotlib).
+Django>=5.0,<6.0
+scikit-learn>=1.4
+joblib>=1.3
+Pillow>=10.0
+openpyxl>=3.1
+reportlab>=4.0
+gunicorn>=22.0
+whitenoise>=6.6

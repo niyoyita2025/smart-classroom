@@ -1,0 +1,25 @@
+# Render Blueprint: creates the web service for the Smart Classroom dashboard.
+services:
+  - type: web
+    name: smart-classroom
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: >-
+      pip install -r ../requirements-render.txt &&
+      python manage.py collectstatic --noinput &&
+      python manage.py migrate --noinput &&
+      python manage.py setup_demo
+    startCommand: gunicorn classroom_project.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /login/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.0
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: SENSOR_API_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: "*"
