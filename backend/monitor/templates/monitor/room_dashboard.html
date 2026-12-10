@@ -1,419 +1,480 @@
 {% extends 'monitor/base.html' %}
 {% block title %}{{ room.name }}{% endblock %}
-{% block heading %}{{ room.name }} — Client Dashboard{% endblock %}
+{% block heading %}{{ room.name }} — Room Dashboard{% endblock %}
 {% block subheading %}<p class="page-sub mb-0">{{ room.department|default:"Laboratory" }} · Room ID {{ room.code }} · <span class="live-badge" id="live-state" role="status" aria-live="polite"><span class="dot"></span><span id="live-state-text">Live</span></span></p>{% endblock %}
 
 {% block content %}
-<div class="dash client-dashboard">
-  <section class="client-status-banner status-{{ status }}" id="room-status" aria-live="polite">
-    <div class="client-status-icon"><i class="bi {% if status == 'normal' %}bi-check-lg{% elif status == 'warning' %}bi-exclamation-lg{% elif status == 'critical' %}bi-exclamation-triangle{% else %}bi-wifi-off{% endif %}" id="room-status-icon"></i></div>
-    <div class="client-status-copy">
-      <div class="small-muted">Room status</div>
-      <h2 id="room-status-label">{{ status_label }}</h2>
-      <p class="mb-0" id="room-status-note">{% if status == 'normal' %}All systems are working properly.{% elif status == 'warning' %}Some readings are outside their ideal range.{% elif status == 'critical' %}A critical problem needs attention now.{% else %}No sensor readings have arrived yet.{% endif %}</p>
-    </div>
-    <div class="client-last-update">
-      <i class="bi bi-clock-history"></i>
-      <div><span class="small-muted d-block">Last sensor update</span><strong id="room-last-update">{% if latest %}{{ latest.timestamp|date:"d M Y, H:i" }}{% else %}Waiting for readings{% endif %}</strong></div>
-    </div>
-  </section>
+<style>
+.rd{display:flex;flex-direction:column;gap:14px}
+.rd-panel{background:#0f1b33;color:#e6edf8;border:1px solid #1f2f52;border-radius:14px;padding:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);min-width:0}
+.rd-panel .card-title{color:#e6edf8;font-size:1rem;font-weight:600}
+.rd-panel .small-muted,.rd-small{color:#8ea3c7;font-size:.8rem}
+.rd-panel .form-label{color:#c7d4ec}
+.rd-row{display:grid;gap:14px}
+.rd-2{grid-template-columns:2fr 1fr}
+.rd-3{grid-template-columns:2fr 1.2fr 1.1fr}
+.rd-bot{grid-template-columns:1fr 1.3fr 1fr}
+.rd-half{grid-template-columns:1fr 1fr}
+@media (max-width:1199px){.rd-2,.rd-3,.rd-bot,.rd-half{grid-template-columns:1fr}}
+.rd-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#room-status{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-radius:14px;padding:14px 18px;color:#fff;border:1px solid rgba(255,255,255,.12);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#room-status.status-normal{background:linear-gradient(90deg,#14532d,#16a34a)}
+#room-status.status-warning{background:linear-gradient(90deg,#78350f,#d97706)}
+#room-status.status-critical{background:linear-gradient(90deg,#7f1d1d,#dc2626)}
+#room-status.status-no_data{background:linear-gradient(90deg,#1e293b,#475569)}
+#room-status h2{margin:0;font-size:1.5rem;color:#fff;font-weight:700}
+#room-status .client-status-icon{font-size:2rem;width:auto;height:auto;background:none;color:#fff}
+#room-status .small-muted{color:rgba(255,255,255,.8)}
+#room-status p{color:#fff}
+.rd-meta{display:flex;gap:22px;flex-wrap:wrap;margin-left:auto;align-items:center}
+.rd-meta span{display:flex;flex-direction:column}
+.rd-meta strong{color:#fff;font-size:1rem}
+.rd-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:767px){.rd-tiles{grid-template-columns:repeat(2,1fr)}}
+.rd-tile{background:#132445;border:1px solid #223a66;border-radius:12px;padding:14px 8px;text-align:center}
+.rd-tile i{font-size:1.7rem;display:block;margin-bottom:6px}
+.rd-tile .rd-val{font-size:1.35rem;font-weight:700;display:block;color:#fff}
+.rd-tile .rd-label{font-size:.8rem;color:#8ea3c7}
+.rd-tag{display:inline-block;margin-top:6px;font-size:.72rem;font-weight:600;padding:3px 10px;border-radius:999px;background:#14532d;color:#86efac}
+.rd-cam{position:relative;height:200px;border-radius:12px;background:linear-gradient(135deg,#16233f,#0b1426);border:1px dashed #334a78;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#7d93bb;font-size:.9rem;gap:6px;text-align:center}
+.rd-cam i{font-size:2rem}
+.rd-chart{position:relative;height:260px}
+.rd-tabs .btn{color:#c7d4ec;border-color:#334a78}
+.rd-tabs .btn.active,.rd-tabs .btn[aria-pressed="true"]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.rd-ai{display:flex;gap:14px;align-items:center}
+.rd-ai-orb{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,#2563eb 0%,#0b1426 70%);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#60a5fa;font-size:2.4rem;box-shadow:0 0 30px rgba(37,99,235,.45)}
+.rd-ai-big{font-size:1.1rem;font-weight:700;color:#4ade80}
+.rd-quick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.rd-quick a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 8px;border-radius:12px;color:#fff;font-weight:600;text-align:center;text-decoration:none;min-height:96px}
+.rd-quick a i{font-size:1.5rem}
+.rd-q1{background:linear-gradient(135deg,#1d4ed8,#3b82f6)}
+.rd-q2{background:linear-gradient(135deg,#15803d,#22c55e)}
+.rd-q3{background:linear-gradient(135deg,#6d28d9,#a855f7)}
+.rd-q4{background:linear-gradient(135deg,#c2410c,#f97316)}
+.rd-dev{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.9rem}
+.rd-dev dt{color:#8ea3c7;font-weight:400}
+.rd-dev dd{margin:0;color:#fff;font-weight:600}
+.rd-details{display:flex;gap:22px;flex-wrap:wrap;font-size:.9rem}
+</style>
 
-  <div class="row g-3 mt-0 mb-3">
-    <div class="col-6 col-xl-3"><article class="card client-metric metric-room"><span class="metric-icon"><i class="bi bi-flask"></i></span><div><div class="small-muted">Room ID</div><strong>{{ room.code }}</strong></div></article></div>
-    <div class="col-6 col-xl-3"><article class="card client-metric metric-temperature"><span class="metric-icon"><i class="bi bi-thermometer-half"></i></span><div><div class="small-muted">Temperature</div><strong id="metric-temperature">{% if latest %}{{ latest.temperature|floatformat:1 }} °C{% else %}--{% endif %}</strong></div></article></div>
-    <div class="col-6 col-xl-3"><article class="card client-metric metric-humidity"><span class="metric-icon"><i class="bi bi-droplet-half"></i></span><div><div class="small-muted">Humidity</div><strong id="metric-humidity">{% if latest %}{{ latest.humidity|floatformat:0 }}%{% else %}--{% endif %}</strong></div></article></div>
-    <div class="col-6 col-xl-3"><article class="card client-metric metric-air"><span class="metric-icon"><i class="bi bi-wind"></i></span><div><div class="small-muted">Air quality · CO₂</div><strong id="metric-air">{% if latest %}{{ latest.air_quality|floatformat:0 }} ppm{% else %}--{% endif %}</strong></div></article></div>
-  </div>
+<div class="rd">
 
-  <div class="row g-3 mb-3">
-    <div class="col-12 col-xl-8">
-      <section class="card p-3 h-100" id="sensor-trends">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-          <h2 class="card-title mb-0"><i class="bi bi-graph-up me-1 text-primary"></i>Sensor trends · last 24 readings</h2>
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Choose a sensor to chart" id="trend-tabs">
-              <button type="button" class="btn btn-outline-primary active" data-metric="temperature" aria-pressed="true">Temperature</button>
-              <button type="button" class="btn btn-outline-primary" data-metric="humidity" aria-pressed="false">Humidity</button>
-              <button type="button" class="btn btn-outline-primary" data-metric="air_quality" aria-pressed="false">Air quality</button>
-            </div>
-            <span class="pill {% if latest %}pill-ok{% else %}pill-off{% endif %}" id="trend-state">{% if latest %}Recent readings{% else %}No data{% endif %}</span>
-          </div>
-        </div>
-        <div class="client-trend-chart"><canvas id="client-sensor-trend" aria-label="Recent temperature and humidity readings"></canvas></div>
-      </section>
-    </div>
-    <div class="col-12 col-xl-4">
-      <section class="card p-3 h-100" id="live-sensors">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h2 class="card-title mb-0"><i class="bi bi-broadcast me-1 text-primary"></i>Live sensors</h2>
-          <span class="live-badge{% if not device_online %} stale{% endif %}" id="device-badge"><span class="dot"></span><span id="device-badge-text">{% if device_online %}Online{% else %}Offline{% endif %}</span></span>
-        </div>
-        {% for label, value, unit, icon in sensor_rows %}
-          <div class="client-sensor-row">
-            <i class="bi {{ icon }}"></i>
-            <span>{{ label }}</span>
-            <strong data-sensor="{{ label|slugify }}">{{ value }}{% if unit %} {{ unit }}{% endif %}</strong>
-            {% if latest %}<span class="pill pill-ok">Reading</span>{% else %}<span class="pill pill-off">Waiting</span>{% endif %}
-          </div>
-        {% endfor %}
-        <div class="client-device-state border-top pt-2 mt-2">
-          <span>Room device</span>
-          <strong id="device-state">{% if devices %}{% if device_online %}<span class="text-success">Online</span>{% else %}<span class="text-muted">Offline</span>{% endif %}{% else %}<span class="text-muted">Not registered</span>{% endif %}</strong>
-        </div>
-      </section>
-      <section class="card overflow-hidden mt-3 client-camera" aria-label="Room camera">
-        <div class="client-camera-view"><i class="bi bi-camera-video-off" aria-hidden="true"></i><span>No camera is connected to this room</span></div>
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 small">
-          <strong>{{ room.name }}</strong>
-          <span class="live-badge stale"><span class="dot"></span>Camera off</span>
-        </div>
-      </section>
-    </div>
-  </div>
+<section class="client-status-banner status-{{ status }}" id="room-status" aria-live="polite">
+<div class="client-status-icon"><i class="bi {% if status == 'normal' %}bi-check-lg{% elif status == 'warning' %}bi-exclamation-lg{% elif status == 'critical' %}bi-exclamation-triangle{% else %}bi-wifi-off{% endif %}" id="room-status-icon"></i></div>
+<div class="client-status-copy">
+<div class="small-muted">Room status</div>
+<h2 id="room-status-label">{{ status_label }}</h2>
+<p class="mb-0" id="room-status-note">{% if status == 'normal' %}All parameters are within the safe range.{% elif status == 'warning' %}Some readings are outside their ideal range.{% elif status == 'critical' %}A critical problem needs attention now.{% else %}No sensor readings have arrived yet.{% endif %}</p>
+</div>
+<div class="rd-meta">
+<span><span class="small-muted">Room code</span><strong>{{ room.code }}</strong></span>
+<span><span class="small-muted">Capacity</span><strong>{% if room.capacity %}{{ room.capacity }} students{% else %}Not set{% endif %}</strong></span>
+<span><span class="small-muted">Responsible</span><strong>{{ room.responsible.name|default:"Not assigned" }}</strong></span>
+<span><span class="small-muted">Last sensor update</span><strong id="room-last-update">{% if latest %}{{ latest.timestamp|date:"d M Y, H:i" }}{% else %}Waiting for readings{% endif %}</strong></span>
+</div>
+</section>
 
-  <div class="row g-3 mb-3">
-    <div class="col-12 col-xl-6">
-      <section class="card p-3 h-100" id="recent-activities">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h2 class="card-title mb-0"><i class="bi bi-clock-history me-1 text-primary"></i>Recent activities</h2>
-        </div>
-        <div id="activity-list">
-        {% for activity in activities|slice:":5" %}
-          <div class="client-activity-row">
-            <span class="client-activity-icon"><i class="bi {% if activity.activity_type == 'incident' %}bi-exclamation-circle{% elif activity.activity_type == 'status' %}bi-check-circle{% else %}bi-info-circle{% endif %}"></i></span>
-            <div class="flex-grow-1"><strong>{{ activity.get_activity_type_display }}</strong><div class="small-muted">{{ activity.message }}</div></div>
-            <time class="small-muted text-nowrap">{{ activity.created_at|date:"H:i" }}</time>
-          </div>
-        {% empty %}<div class="small-muted py-3">Room updates and reports will appear here.</div>{% endfor %}
-        </div>
-        <h3 class="h6 border-top pt-3 mt-2">Maintenance history</h3>
-        <div id="maintenance-list">
-        {% for task in maintenance_requests|slice:":3" %}
-          <div class="d-flex justify-content-between gap-2 border-top py-2 small">
-            <span><strong>{{ task.title }}</strong><span class="small-muted d-block">{{ task.created_at|date:"d M Y, H:i" }}</span></span>
-            <span class="badge bg-{% if task.status == 'completed' %}success{% elif task.status == 'pending' %}warning text-dark{% elif task.status == 'rejected' %}danger{% else %}primary{% endif %} align-self-start">{{ task.get_status_display }}</span>
-          </div>
-        {% empty %}<div class="small-muted">No maintenance requests yet.</div>{% endfor %}
-        </div>
-      </section>
-    </div>
-    <div class="col-12 col-xl-6">
-      <section class="card p-3 h-100 client-actions-card">
-        <h2 class="card-title"><i class="bi bi-lightning-charge-fill me-1 text-primary"></i>Quick actions</h2>
-        <div class="client-actions-grid">
-          <a class="btn btn-danger" href="#report-form"><i class="bi bi-exclamation-triangle me-1"></i>Report incident</a>
-          <a class="btn btn-success" href="#maintenance-form"><i class="bi bi-tools me-1"></i>Request maintenance</a>
-          <a class="btn btn-outline-primary" href="#room-report"><i class="bi bi-file-earmark-bar-graph me-1"></i>View reports</a>
-          <a class="btn btn-outline-primary" href="#contact-admin"><i class="bi bi-headset me-1"></i>Contact admin</a>
-        </div>
-        <div class="client-status-form border-top mt-3 pt-3" id="status-update">
-          <h3 class="h6">Update room status</h3>
-          <form method="post" action="{% url 'room_status_update' %}" class="row g-2 align-items-end">
-            {% csrf_token %}
-            <div class="col-sm-5"><label class="form-label mb-1" for="{{ status_form.status.id_for_label }}">Operational status</label>{{ status_form.status }}</div>
-            <div class="col-sm-5"><label class="form-label mb-1" for="{{ status_form.note.id_for_label }}">Update note</label>{{ status_form.note }}</div>
-            <div class="col-sm-2"><button class="btn btn-primary w-100" type="submit" aria-label="Save room status"><i class="bi bi-check-lg"></i></button></div>
-          </form>
-        </div>
-      </section>
-    </div>
-  </div>
+<div class="rd-row rd-2">
+<section class="rd-panel" id="live-readings">
+<div class="rd-head"><h2 class="card-title mb-0"><i class="bi bi-broadcast me-1" style="color:#60a5fa"></i>Live sensor readings</h2></div>
+<div class="rd-tiles">
+<div class="rd-tile"><i class="bi bi-thermometer-half" style="color:#f87171"></i><span class="rd-label">Temperature</span><span class="rd-val" id="metric-temperature">{% if latest %}{{ latest.temperature|floatformat:1 }} °C{% else %}--{% endif %}</span></div>
+<div class="rd-tile"><i class="bi bi-droplet-half" style="color:#38bdf8"></i><span class="rd-label">Humidity</span><span class="rd-val" id="metric-humidity">{% if latest %}{{ latest.humidity|floatformat:0 }}%{% else %}--{% endif %}</span></div>
+<div class="rd-tile"><i class="bi bi-brightness-high" style="color:#facc15"></i><span class="rd-label">Light</span><span class="rd-val">{% if latest %}{{ latest.light|floatformat:0 }} lx{% else %}--{% endif %}</span></div>
+<div class="rd-tile"><i class="bi bi-volume-up" style="color:#a1a1aa"></i><span class="rd-label">Noise</span><span class="rd-val" data-sensor="noise">{% if latest %}{{ latest.noise|floatformat:0 }} dB{% else %}--{% endif %}</span></div>
+</div>
+<div class="rd-tiles mt-2">
+<div class="rd-tile" style="grid-column:span 2"><i class="bi bi-wind" style="color:#4ade80"></i><span class="rd-label">Air quality · CO₂</span><span class="rd-val" id="metric-air">{% if latest %}{{ latest.air_quality|floatformat:0 }} ppm{% else %}--{% endif %}</span></div>
+<div class="rd-tile" style="grid-column:span 2"><i class="bi bi-cpu" style="color:#c084fc"></i><span class="rd-label">Room device</span><span class="rd-val" id="device-badge-text">{% if device_online %}Online{% else %}Offline{% endif %}</span></div>
+</div>
+</section>
 
-  <div class="row g-3 mb-3">
-    <div class="col-12 col-xl-6">
-      <section class="card p-3 h-100" id="report-form">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h2 class="card-title mb-0"><i class="bi bi-exclamation-triangle me-1 text-danger"></i>Report an incident</h2>
-          <span class="badge bg-secondary" id="open-count">{{ open_incidents|length }} open</span>
-        </div>
-        <div id="open-incidents">
-        {% for incident in open_incidents %}
-          <div class="border-top py-2">
-            <span class="pill {% if incident.severity == 'critical' %}pill-crit{% else %}pill-warn{% endif %}">{{ incident.get_severity_display }}</span>
-            <strong class="ms-1">{{ incident.problem }}</strong>
-            <div class="small-muted mt-1">{{ incident.code }} · {{ incident.get_status_display }} · {{ incident.detected_at|date:"d M Y, H:i" }}</div>
-          </div>
-        {% empty %}<div class="small-muted border-top py-2">No open problems.</div>{% endfor %}
-        </div>
-        <form class="border-top mt-2 pt-3" method="post" enctype="multipart/form-data" action="{% url 'room_incident_report' %}">
-          {% csrf_token %}
-          {% for field in incident_form %}
-            <div class="mb-2"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-          {% endfor %}
-          <button class="btn btn-danger" type="submit"><i class="bi bi-send me-1"></i>Send incident report</button>
-        </form>
-      </section>
-    </div>
-    <div class="col-12 col-xl-6">
-      <section class="card p-3 h-100" id="maintenance-form">
-        <h2 class="card-title"><i class="bi bi-tools me-1 text-primary"></i>Request maintenance</h2>
-        <div class="table-responsive">
-          <table class="table table-sm align-middle">
-            <thead><tr><th>Resource</th><th>ID / type</th><th>Status</th></tr></thead>
-            <tbody>
-              {% for device in devices %}<tr><td>Room device</td><td>{{ device.device_id }}</td><td>{% if device.online %}<span class="pill pill-ok">Online</span>{% else %}<span class="pill pill-off">Offline</span>{% endif %}</td></tr>{% endfor %}
-              {% for sensor in sensors %}<tr><td>{{ sensor.name }}</td><td>{{ sensor.get_sensor_type_display }}</td><td>{{ sensor.get_status_display }}</td></tr>{% endfor %}
-              {% if not devices and not sensors %}<tr><td colspan="3" class="small-muted">No equipment has been registered for this room.</td></tr>{% endif %}
-            </tbody>
-          </table>
-        </div>
-        <form class="border-top pt-3" method="post" enctype="multipart/form-data" action="{% url 'room_maintenance_request' %}">
-          {% csrf_token %}
-          {% for field in maintenance_form %}
-            <div class="mb-2"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-          {% endfor %}
-          <button class="btn btn-outline-primary" type="submit"><i class="bi bi-tools me-1"></i>Submit request</button>
-        </form>
-      </section>
-    </div>
-  </div>
+<section class="rd-panel" aria-label="Room camera">
+<div class="rd-head"><h2 class="card-title mb-0"><i class="bi bi-camera-video me-1" style="color:#60a5fa"></i>Live camera / room view</h2><span class="live-badge stale"><span class="dot"></span>Camera off</span></div>
+<div class="rd-cam"><i class="bi bi-camera-video-off"></i><span>No camera is connected to this room yet</span><span class="rd-small">{{ room.name }}</span></div>
+</section>
+</div>
 
-  <div class="row g-3 mb-3">
-    <div class="col-12 col-xl-8">
-      <section class="card p-3 h-100" id="room-report">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h2 class="card-title mb-0"><i class="bi bi-file-earmark-bar-graph me-1 text-primary"></i>Room report · last {{ report.days }} days</h2>
-          <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
-            <tbody>
-              <tr><th scope="row">Sensor readings received</th><td>{{ report.readings }}</td></tr>
-              <tr><th scope="row">Average temperature</th><td>{% if report.avg_temperature is not None %}{{ report.avg_temperature|floatformat:1 }} °C{% else %}--{% endif %}</td></tr>
-              <tr><th scope="row">Highest temperature</th><td>{% if report.max_temperature is not None %}{{ report.max_temperature|floatformat:1 }} °C{% else %}--{% endif %}</td></tr>
-              <tr><th scope="row">Average humidity</th><td>{% if report.avg_humidity is not None %}{{ report.avg_humidity|floatformat:0 }} %{% else %}--{% endif %}</td></tr>
-              <tr><th scope="row">Average air quality (CO₂)</th><td>{% if report.avg_air_quality is not None %}{{ report.avg_air_quality|floatformat:0 }} ppm{% else %}--{% endif %}</td></tr>
-              <tr><th scope="row">Incidents reported or detected</th><td>{{ report.incidents_week }} <span class="small-muted">({{ report.incidents_critical }} critical)</span></td></tr>
-              <tr><th scope="row">Incidents still open</th><td>{{ report.incidents_open }}</td></tr>
-              <tr><th scope="row">Maintenance requests</th><td>{{ report.maintenance_week }} <span class="small-muted">({{ report.maintenance_open }} not completed)</span></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="small-muted mt-2 mb-0">Figures come from this room's stored readings and records only.</p>
-      </section>
-    </div>
-    <div class="col-12 col-xl-4">
-      <section class="card p-3 h-100" id="contact-admin">
-        <h2 class="card-title"><i class="bi bi-headset me-1 text-primary"></i>Contact admin</h2>
-        {% if room.responsible %}
-          <div class="small"><strong>{{ room.responsible.name }}</strong><div class="small-muted">{{ room.responsible.get_role_display }}</div></div>
-          {% if room.responsible.phone %}<div class="small mt-2"><i class="bi bi-telephone me-1"></i>{{ room.responsible.phone }}</div>{% endif %}
-          {% if room.responsible.email %}<div class="small mt-1"><i class="bi bi-envelope me-1"></i>{{ room.responsible.email }}</div>{% endif %}
-        {% else %}
-          <p class="small-muted mb-0">No responsible person is listed for this room yet.</p>
-        {% endif %}
-        <p class="small mt-3 mb-0">To alert the laboratory administrators right away, use <a href="#report-form">Report incident</a>.</p>
-      </section>
-    </div>
-  </div>
+<div class="rd-row rd-3">
+<section class="rd-panel" id="sensor-trends">
+<div class="rd-head">
+<h2 class="card-title mb-0"><i class="bi bi-graph-up me-1" style="color:#60a5fa"></i>Environmental trends · last 24 readings</h2>
+<div class="d-flex flex-wrap align-items-center gap-2">
+<div class="btn-group btn-group-sm rd-tabs" role="group" aria-label="Choose a sensor to chart" id="trend-tabs">
+<button type="button" class="btn btn-outline-primary active" data-metric="temperature" aria-pressed="true">Temperature</button>
+<button type="button" class="btn btn-outline-primary" data-metric="humidity" aria-pressed="false">Humidity</button>
+<button type="button" class="btn btn-outline-primary" data-metric="air_quality" aria-pressed="false">Air quality</button>
+</div>
+<span class="pill {% if latest %}pill-ok{% else %}pill-off{% endif %}" id="trend-state">{% if latest %}Recent readings{% else %}No data{% endif %}</span>
+</div>
+</div>
+<div class="rd-chart client-trend-chart"><canvas id="client-sensor-trend" aria-label="Recent sensor readings"></canvas></div>
+</section>
 
-  <section class="client-room-details card p-3 mt-3">
-    <span><i class="bi bi-geo-alt me-1"></i><strong>Building:</strong> {{ room.building|default:"Not specified" }}</span>
-    <span><i class="bi bi-person-badge me-1"></i><strong>Responsible staff:</strong> {{ room.responsible.name|default:"Not assigned" }}</span>
-    <span><i class="bi bi-person-check me-1"></i><strong>Room account:</strong> {{ account.user.get_username }}{% if not account.active %} · Disabled{% endif %}</span>
-  </section>
+<section class="rd-panel">
+<div class="rd-head"><h2 class="card-title mb-0"><i class="bi bi-cpu me-1" style="color:#c084fc"></i>AI analysis</h2></div>
+<div class="rd-ai">
+<div class="rd-ai-orb"><i class="bi bi-cpu"></i></div>
+<div>
+{% if latest %}
+<div class="rd-small">Prediction</div>
+<div class="rd-ai-big">{{ latest.ml_status|default:latest.rule_status }}</div>
+{% if latest.ml_confidence %}<div class="rd-small mt-1">Confidence: {{ latest.ml_confidence|floatformat:0 }}%</div>{% endif %}
+<div class="rd-small mt-2">Recommendation</div>
+<div>{% if status == 'normal' %}Keep monitoring. All is well.{% elif status == 'warning' %}Check the readings outside the ideal range.{% else %}Act now and check the room.{% endif %}</div>
+{% else %}
+<div class="rd-small">No readings yet, so there is no analysis.</div>
+{% endif %}
+</div>
+</div>
+</section>
 
-  {{ recent_readings|json_script:"client-reading-history" }}
+<section class="rd-panel" id="recent-activities">
+<div class="rd-head"><h2 class="card-title mb-0"><i class="bi bi-bell me-1" style="color:#f87171"></i>Recent activity</h2></div>
+<div id="activity-list">
+{% for activity in activities|slice:":5" %}
+<div class="client-activity-row d-flex gap-2 align-items-start py-2 border-top" style="border-color:#1f2f52 !important">
+<span class="client-activity-icon"><i class="bi {% if activity.activity_type == 'incident' %}bi-exclamation-circle{% elif activity.activity_type == 'status' %}bi-check-circle{% else %}bi-info-circle{% endif %}"></i></span>
+<div class="flex-grow-1"><strong>{{ activity.get_activity_type_display }}</strong><div class="rd-small">{{ activity.message }}</div></div>
+<time class="rd-small text-nowrap">{{ activity.created_at|date:"H:i" }}</time>
+</div>
+{% empty %}<div class="rd-small py-3">Room updates and reports will appear here.</div>{% endfor %}
+</div>
+</section>
+</div>
+
+<div class="rd-row rd-bot">
+<section class="rd-panel">
+<div class="rd-head"><h2 class="card-title mb-0"><i class="bi bi-broadcast-pin me-1" style="color:#4ade80"></i>Device &amp; connection status</h2><span class="live-badge{% if not device_online %} stale{% endif %}" id="device-badge"><span class="dot"></span><span id="device-badge-text-hidden">{% if device_online %}Online{% else %}Offline{% endif %}</span></span></div>
+<dl class="rd-dev">
+<dt>Device</dt><dd>{% for device in devices %}{{ device.device_id }}{% if not forloop.last %}, {% endif %}{% empty %}Not registered{% endfor %}</dd>
+<dt>IP address</dt><dd>{% for device in devices %}{{ device.ip_address|default:"—" }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</dd>
+<dt>Last seen</dt><dd>{% for device in devices %}{% if device.last_seen %}{{ device.last_seen|date:"d M, H:i" }}{% else %}Never{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</dd>
+<dt>Sensors</dt><dd>{{ sensors|length }} registered</dd>
+</dl>
+<div class="client-device-state border-top pt-2 mt-3" style="border-color:#1f2f52 !important">
+<span class="rd-small">Room device</span>
+<strong id="device-state">{% if devices %}{% if device_online %}<span style="color:#4ade80">Online</span>{% else %}<span class="rd-small">Offline</span>{% endif %}{% else %}<span class="rd-small">Not registered</span>{% endif %}</strong>
+</div>
+</section>
+
+<section class="rd-panel client-actions-card">
+<h2 class="card-title"><i class="bi bi-lightning-charge-fill me-1" style="color:#facc15"></i>Quick actions</h2>
+<div class="rd-quick">
+<a class="rd-q1" href="#room-report"><i class="bi bi-file-earmark-bar-graph"></i>View full report</a>
+<a class="rd-q2" href="#room-report"><i class="bi bi-download"></i>Download report</a>
+<a class="rd-q3" href="#maintenance-form"><i class="bi bi-tools"></i>Request maintenance</a>
+<a class="rd-q4" href="#report-form"><i class="bi bi-bell"></i>Send alert</a>
+</div>
+</section>
+
+<section class="rd-panel" id="contact-admin">
+<h2 class="card-title"><i class="bi bi-headset me-1" style="color:#60a5fa"></i>Contact admin</h2>
+{% if room.responsible %}
+<div><strong>{{ room.responsible.name }}</strong><div class="rd-small">{{ room.responsible.get_role_display }}</div></div>
+{% if room.responsible.phone %}<div class="small mt-2"><i class="bi bi-telephone me-1"></i>{{ room.responsible.phone }}</div>{% endif %}
+{% if room.responsible.email %}<div class="small mt-1"><i class="bi bi-envelope me-1"></i>{{ room.responsible.email }}</div>{% endif %}
+{% else %}
+<p class="rd-small mb-0">No responsible person is listed for this room yet.</p>
+{% endif %}
+<p class="small mt-3 mb-0">To alert the laboratory administrators right away, use <a href="#report-form">Report incident</a>.</p>
+</section>
+</div>
+
+<div class="rd-row rd-half">
+<section class="rd-panel" id="report-form">
+<div class="rd-head">
+<h2 class="card-title mb-0"><i class="bi bi-exclamation-triangle me-1" style="color:#f87171"></i>Report an incident</h2>
+<span class="badge bg-secondary" id="open-count">{{ open_incidents|length }} open</span>
+</div>
+<div id="open-incidents">
+{% for incident in open_incidents %}
+<div class="py-2 border-top" style="border-color:#1f2f52 !important">
+<span class="pill {% if incident.severity == 'critical' %}pill-crit{% else %}pill-warn{% endif %}">{{ incident.get_severity_display }}</span>
+<strong class="ms-1">{{ incident.problem }}</strong>
+<div class="rd-small mt-1">{{ incident.code }} · {{ incident.get_status_display }} · {{ incident.detected_at|date:"d M Y, H:i" }}</div>
+</div>
+{% empty %}<div class="rd-small border-top py-2" style="border-color:#1f2f52 !important">No open problems.</div>{% endfor %}
+</div>
+<form class="border-top mt-2 pt-3" style="border-color:#1f2f52 !important" method="post" enctype="multipart/form-data" action="{% url 'room_incident_report' %}">
+{% csrf_token %}
+{% for field in incident_form %}
+<div class="mb-2"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+{% endfor %}
+<button class="btn btn-danger" type="submit"><i class="bi bi-send me-1"></i>Send incident report</button>
+</form>
+</section>
+
+<section class="rd-panel" id="maintenance-form">
+<h2 class="card-title"><i class="bi bi-tools me-1" style="color:#4ade80"></i>Request maintenance</h2>
+<div class="table-responsive">
+<table class="table table-sm align-middle" style="--bs-table-bg:transparent;--bs-table-color:#e6edf8;--bs-table-border-color:#1f2f52">
+<thead><tr><th>Resource</th><th>ID / type</th><th>Status</th></tr></thead>
+<tbody>
+{% for device in devices %}<tr><td>Room device</td><td>{{ device.device_id }}</td><td>{% if device.online %}<span class="pill pill-ok">Online</span>{% else %}<span class="pill pill-off">Offline</span>{% endif %}</td></tr>{% endfor %}
+{% for sensor in sensors %}<tr><td>{{ sensor.name }}</td><td>{{ sensor.get_sensor_type_display }}</td><td>{{ sensor.get_status_display }}</td></tr>{% endfor %}
+{% if not devices and not sensors %}<tr><td colspan="3" class="rd-small">No equipment has been registered for this room.</td></tr>{% endif %}
+</tbody>
+</table>
+</div>
+<div id="maintenance-list" class="mb-2">
+{% for task in maintenance_requests|slice:":3" %}
+<div class="d-flex justify-content-between gap-2 border-top py-2 small" style="border-color:#1f2f52 !important">
+<span><strong>{{ task.title }}</strong><span class="rd-small d-block">{{ task.created_at|date:"d M Y, H:i" }}</span></span>
+<span class="badge bg-{% if task.status == 'completed' %}success{% elif task.status == 'pending' %}warning text-dark{% elif task.status == 'rejected' %}danger{% else %}primary{% endif %} align-self-start">{{ task.get_status_display }}</span>
+</div>
+{% empty %}<div class="rd-small">No maintenance requests yet.</div>{% endfor %}
+</div>
+<form class="border-top pt-3" style="border-color:#1f2f52 !important" method="post" enctype="multipart/form-data" action="{% url 'room_maintenance_request' %}">
+{% csrf_token %}
+{% for field in maintenance_form %}
+<div class="mb-2"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+{% endfor %}
+<button class="btn btn-outline-primary" type="submit"><i class="bi bi-tools me-1"></i>Submit request</button>
+</form>
+</section>
+</div>
+
+<div class="rd-row rd-half">
+<section class="rd-panel" id="room-report">
+<div class="rd-head">
+<h2 class="card-title mb-0"><i class="bi bi-file-earmark-bar-graph me-1" style="color:#60a5fa"></i>Room report · last {{ report.days }} days</h2>
+<button type="button" class="btn btn-sm btn-outline-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+</div>
+<div class="table-responsive">
+<table class="table table-sm align-middle mb-0" style="--bs-table-bg:transparent;--bs-table-color:#e6edf8;--bs-table-border-color:#1f2f52">
+<tbody>
+<tr><th scope="row">Sensor readings received</th><td>{{ report.readings }}</td></tr>
+<tr><th scope="row">Average temperature</th><td>{% if report.avg_temperature is not None %}{{ report.avg_temperature|floatformat:1 }} °C{% else %}--{% endif %}</td></tr>
+<tr><th scope="row">Highest temperature</th><td>{% if report.max_temperature is not None %}{{ report.max_temperature|floatformat:1 }} °C{% else %}--{% endif %}</td></tr>
+<tr><th scope="row">Average humidity</th><td>{% if report.avg_humidity is not None %}{{ report.avg_humidity|floatformat:0 }} %{% else %}--{% endif %}</td></tr>
+<tr><th scope="row">Average air quality (CO₂)</th><td>{% if report.avg_air_quality is not None %}{{ report.avg_air_quality|floatformat:0 }} ppm{% else %}--{% endif %}</td></tr>
+<tr><th scope="row">Incidents reported or detected</th><td>{{ report.incidents_week }} <span class="rd-small">({{ report.incidents_critical }} critical)</span></td></tr>
+<tr><th scope="row">Incidents still open</th><td>{{ report.incidents_open }}</td></tr>
+<tr><th scope="row">Maintenance requests</th><td>{{ report.maintenance_week }} <span class="rd-small">({{ report.maintenance_open }} not completed)</span></td></tr>
+</tbody>
+</table>
+</div>
+<p class="rd-small mt-2 mb-0">Figures come from this room's stored readings and records only.</p>
+</section>
+
+<section class="rd-panel" id="status-update">
+<h2 class="card-title"><i class="bi bi-check2-square me-1" style="color:#4ade80"></i>Update room status</h2>
+<form method="post" action="{% url 'room_status_update' %}" class="row g-2 align-items-end">
+{% csrf_token %}
+<div class="col-sm-5"><label class="form-label mb-1" for="{{ status_form.status.id_for_label }}">Operational status</label>{{ status_form.status }}</div>
+<div class="col-sm-5"><label class="form-label mb-1" for="{{ status_form.note.id_for_label }}">Update note</label>{{ status_form.note }}</div>
+<div class="col-sm-2"><button class="btn btn-primary w-100" type="submit" aria-label="Save room status"><i class="bi bi-check-lg"></i></button></div>
+</form>
+</section>
+</div>
+
+<section class="rd-panel rd-details">
+<span><i class="bi bi-geo-alt me-1"></i><strong>Building:</strong> {{ room.building|default:"Not specified" }}</span>
+<span><i class="bi bi-person-badge me-1"></i><strong>Responsible staff:</strong> {{ room.responsible.name|default:"Not assigned" }}</span>
+<span><i class="bi bi-person-check me-1"></i><strong>Room account:</strong> {{ account.user.get_username }}{% if not account.active %} · Disabled{% endif %}</span>
+</section>
+
+{{ recent_readings|json_script:"client-reading-history" }}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 (() => {
-  const STATE_URL = "{{ state_url }}";
-  const REFRESH_MS = {{ refresh_seconds|default:5 }} * 1000;
-  const STATUS_ICON = {normal: 'bi-check-lg', warning: 'bi-exclamation-lg', critical: 'bi-exclamation-triangle', no_data: 'bi-wifi-off'};
-  const STATUS_NOTE = {
-    normal: 'All systems are working properly.',
-    warning: 'Some readings are outside their ideal range.',
-    critical: 'A critical problem needs attention now.',
-    no_data: 'No sensor readings have arrived yet.'
-  };
-  const SEVERITY_PILL = {critical: 'pill-crit', warning: 'pill-warn'};
+const STATE_URL = "{{ state_url }}";
+const REFRESH_MS = {{ refresh_seconds|default:5 }} * 1000;
+const STATUS_ICON = {normal: 'bi-check-lg', warning: 'bi-exclamation-lg', critical: 'bi-exclamation-triangle', no_data: 'bi-wifi-off'};
+const STATUS_NOTE = {
+normal: 'All parameters are within the safe range.',
+warning: 'Some readings are outside their ideal range.',
+critical: 'A critical problem needs attention now.',
+no_data: 'No sensor readings have arrived yet.'
+};
+const SEVERITY_PILL = {critical: 'pill-crit', warning: 'pill-warn'};
 
-  const $ = (id) => document.getElementById(id);
-  const fmtTime = (iso) => iso ? new Date(iso).toLocaleString([], {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
-  const fmtClock = (iso) => iso ? new Date(iso).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+const $ = (id) => document.getElementById(id);
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleString([], {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+const fmtClock = (iso) => iso ? new Date(iso).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
 
-  // Chart of the last readings for this room. The tabs choose which sensor is drawn.
-  const METRICS = {
-    temperature: {label: 'Temperature °C', color: '#1672f5', fill: 'rgba(22, 114, 245, .12)'},
-    humidity: {label: 'Humidity %', color: '#13a879', fill: 'rgba(19, 168, 121, .08)'},
-    air_quality: {label: 'Air quality CO₂ (ppm)', color: '#df9711', fill: 'rgba(223, 151, 17, .12)'}
-  };
-  const initial = JSON.parse(document.getElementById('client-reading-history').textContent);
-  const canvas = document.getElementById('client-sensor-trend');
-  const tabs = document.querySelectorAll('#trend-tabs [data-metric]');
-  let chart = null;
-  let metric = 'temperature';
-  let readings = initial;
-  function trendData() {
-    return {
-      labels: readings.map((r) => fmtClock(r.timestamp)),
-      values: readings.map((r) => r[metric])
-    };
-  }
-  function drawTrend() {
-    if (!chart) return;
-    const data = trendData();
-    const style = METRICS[metric];
-    chart.data.labels = data.labels;
-    chart.data.datasets[0].label = style.label;
-    chart.data.datasets[0].data = data.values;
-    chart.data.datasets[0].borderColor = style.color;
-    chart.data.datasets[0].backgroundColor = style.fill;
-    chart.update('none');
-  }
-  if (canvas && window.Chart) {
-    const data = trendData();
-    chart = new Chart(canvas, {
-      type: 'line',
-      data: {
-        labels: data.labels,
-        datasets: [{label: METRICS[metric].label, data: data.values, borderColor: METRICS[metric].color,
-          backgroundColor: METRICS[metric].fill, tension: .35, fill: true, pointRadius: 2}]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        scales: {x: {grid: {color: 'rgba(148, 163, 184, .16)'}, ticks: {maxTicksLimit: 7}}},
-        plugins: {legend: {position: 'top'}}
-      }
-    });
-    tabs.forEach((button) => {
-      button.addEventListener('click', () => {
-        metric = button.dataset.metric;
-        tabs.forEach((other) => {
-          const active = other === button;
-          other.classList.toggle('active', active);
-          other.setAttribute('aria-pressed', String(active));
-        });
-        drawTrend();
-      });
-    });
-  }
+const METRICS = {
+temperature: {label: 'Temperature °C', color: '#1672f5', fill: 'rgba(22, 114, 245, .12)'},
+humidity: {label: 'Humidity %', color: '#13a879', fill: 'rgba(19, 168, 121, .08)'},
+air_quality: {label: 'Air quality CO₂ (ppm)', color: '#df9711', fill: 'rgba(223, 151, 17, .12)'}
+};
+const initial = JSON.parse(document.getElementById('client-reading-history').textContent);
+const canvas = document.getElementById('client-sensor-trend');
+const tabs = document.querySelectorAll('#trend-tabs [data-metric]');
+let chart = null;
+let metric = 'temperature';
+let readings = initial;
+function trendData() {
+return {
+labels: readings.map((r) => fmtClock(r.timestamp)),
+values: readings.map((r) => r[metric])
+};
+}
+function drawTrend() {
+if (!chart) return;
+const data = trendData();
+const style = METRICS[metric];
+chart.data.labels = data.labels;
+chart.data.datasets[0].label = style.label;
+chart.data.datasets[0].data = data.values;
+chart.data.datasets[0].borderColor = style.color;
+chart.data.datasets[0].backgroundColor = style.fill;
+chart.update('none');
+}
+if (canvas && window.Chart) {
+const data = trendData();
+chart = new Chart(canvas, {
+type: 'line',
+data: {
+labels: data.labels,
+datasets: [{label: METRICS[metric].label, data: data.values, borderColor: METRICS[metric].color,
+backgroundColor: METRICS[metric].fill, tension: .35, fill: true, pointRadius: 2}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+animation: false,
+scales: {x: {grid: {color: 'rgba(148, 163, 184, .16)'}, ticks: {maxTicksLimit: 7}}},
+plugins: {legend: {position: 'top'}}
+}
+});
+tabs.forEach((button) => {
+button.addEventListener('click', () => {
+metric = button.dataset.metric;
+tabs.forEach((other) => {
+const active = other === button;
+other.classList.toggle('active', active);
+other.setAttribute('aria-pressed', String(active));
+});
+drawTrend();
+});
+});
+}
 
-  function row(className, children) {
-    const div = document.createElement('div');
-    div.className = className;
-    children.forEach((child) => div.appendChild(child));
-    return div;
-  }
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined && text !== null) node.textContent = text;
-    return node;
-  }
+function row(className, children) {
+const div = document.createElement('div');
+div.className = className;
+children.forEach((child) => div.appendChild(child));
+return div;
+}
+function el(tag, className, text) {
+const node = document.createElement(tag);
+if (className) node.className = className;
+if (text !== undefined && text !== null) node.textContent = text;
+return node;
+}
 
-  function apply(state) {
-    const status = state.status || 'no_data';
-    const banner = $('room-status');
-    banner.className = 'client-status-banner status-' + status;
-    $('room-status-icon').className = 'bi ' + (STATUS_ICON[status] || 'bi-wifi-off');
-    $('room-status-label').textContent = state.status_label;
-    $('room-status-note').textContent = STATUS_NOTE[status] || '';
+function apply(state) {
+const status = state.status || 'no_data';
+const banner = $('room-status');
+banner.className = 'client-status-banner status-' + status;
+$('room-status-icon').className = 'bi ' + (STATUS_ICON[status] || 'bi-wifi-off');
+$('room-status-label').textContent = state.status_label;
+$('room-status-note').textContent = STATUS_NOTE[status] || '';
 
-    const latest = state.latest;
-    $('room-last-update').textContent = latest ? fmtTime(latest.timestamp) : 'Waiting for readings';
-    $('metric-temperature').textContent = latest ? latest.temperature.toFixed(1) + ' °C' : '--';
-    $('metric-humidity').textContent = latest ? Math.round(latest.humidity) + '%' : '--';
-    $('metric-air').textContent = latest ? Math.round(latest.air_quality) + ' ppm' : '--';
-    const sensorText = {
-      temperature: latest ? latest.temperature.toFixed(1) + ' °C' : '--',
-      humidity: latest ? Math.round(latest.humidity) + ' %' : '--',
-      'air-quality': latest ? Math.round(latest.air_quality) + ' ppm' : '--',
-      noise: latest && latest.noise !== null ? Math.round(latest.noise) + ' dB' : '--'
-    };
-    document.querySelectorAll('[data-sensor]').forEach((node) => {
-      node.textContent = sensorText[node.dataset.sensor] || '--';
-    });
+const latest = state.latest;
+$('room-last-update').textContent = latest ? fmtTime(latest.timestamp) : 'Waiting for readings';
+$('metric-temperature').textContent = latest ? latest.temperature.toFixed(1) + ' °C' : '--';
+$('metric-humidity').textContent = latest ? Math.round(latest.humidity) + '%' : '--';
+$('metric-air').textContent = latest ? Math.round(latest.air_quality) + ' ppm' : '--';
+const sensorText = {
+temperature: latest ? latest.temperature.toFixed(1) + ' °C' : '--',
+humidity: latest ? Math.round(latest.humidity) + ' %' : '--',
+'air-quality': latest ? Math.round(latest.air_quality) + ' ppm' : '--',
+noise: latest && latest.noise !== null ? Math.round(latest.noise) + ' dB' : '--'
+};
+document.querySelectorAll('[data-sensor]').forEach((node) => {
+node.textContent = sensorText[node.dataset.sensor] || '--';
+});
 
-    const online = !!state.device_online;
-    $('device-badge').classList.toggle('stale', !online);
-    $('device-badge-text').textContent = online ? 'Online' : 'Offline';
-    const devices = state.devices || [];
-    const deviceState = $('device-state');
-    deviceState.replaceChildren();
-    if (!devices.length) {
-      deviceState.appendChild(el('span', 'text-muted', 'Not registered'));
-    } else {
-      deviceState.appendChild(el('span', online ? 'text-success' : 'text-muted', online ? 'Online' : 'Offline'));
-    }
+const online = !!state.device_online;
+$('device-badge').classList.toggle('stale', !online);
+$('device-badge-text-hidden').textContent = online ? 'Online' : 'Offline';
+$('device-badge-text').textContent = online ? 'Online' : 'Offline';
+const devices = state.devices || [];
+const deviceState = $('device-state');
+deviceState.replaceChildren();
+if (!devices.length) {
+deviceState.appendChild(el('span', 'rd-small', 'Not registered'));
+} else {
+deviceState.appendChild(el('span', online ? '' : 'rd-small', online ? 'Online' : 'Offline'));
+}
 
-    readings = state.recent_readings || [];
-    drawTrend();
+readings = state.recent_readings || [];
+drawTrend();
 
-    // Rows are built with text nodes only, so stored messages are never parsed as HTML.
-    const activityBox = $('activity-list');
-    activityBox.replaceChildren();
-    if (!(state.activities || []).length) {
-      activityBox.appendChild(el('div', 'small-muted py-3', 'Room updates and reports will appear here.'));
-    } else {
-      state.activities.forEach((a) => {
-        const icon = el('span', 'client-activity-icon');
-        icon.appendChild(el('i', 'bi ' + (a.activity_type === 'incident' ? 'bi-exclamation-circle' : a.activity_type === 'status' ? 'bi-check-circle' : 'bi-info-circle')));
-        const body = el('div', 'flex-grow-1');
-        body.appendChild(el('strong', null, a.type_label));
-        body.appendChild(el('div', 'small-muted', a.message));
-        const time = el('time', 'small-muted text-nowrap', fmtClock(a.created_at));
-        const line = row('client-activity-row', [icon, body, time]);
-        activityBox.appendChild(line);
-      });
-    }
+const activityBox = $('activity-list');
+activityBox.replaceChildren();
+if (!(state.activities || []).length) {
+activityBox.appendChild(el('div', 'rd-small py-3', 'Room updates and reports will appear here.'));
+} else {
+state.activities.forEach((a) => {
+const icon = el('span', 'client-activity-icon');
+icon.appendChild(el('i', 'bi ' + (a.activity_type === 'incident' ? 'bi-exclamation-circle' : a.activity_type === 'status' ? 'bi-check-circle' : 'bi-info-circle')));
+const body = el('div', 'flex-grow-1');
+body.appendChild(el('strong', null, a.type_label));
+body.appendChild(el('div', 'rd-small', a.message));
+const time = el('time', 'rd-small text-nowrap', fmtClock(a.created_at));
+const line = row('client-activity-row d-flex gap-2 align-items-start py-2 border-top', [icon, body, time]);
+activityBox.appendChild(line);
+});
+}
 
-    const incidents = state.open_incidents || [];
-    $('open-count').textContent = incidents.length + ' open';
-    const incidentBox = $('open-incidents');
-    incidentBox.replaceChildren();
-    if (!incidents.length) {
-      incidentBox.appendChild(el('div', 'small-muted border-top py-2', 'No open problems.'));
-    } else {
-      incidents.forEach((i) => {
-        const wrap = el('div', 'border-top py-2');
-        wrap.appendChild(el('span', 'pill ' + (SEVERITY_PILL[i.severity] || 'pill-warn'), i.severity_label));
-        wrap.appendChild(el('strong', 'ms-1', i.problem));
-        wrap.appendChild(el('div', 'small-muted mt-1', i.code + ' · ' + i.status_label + ' · ' + fmtTime(i.detected_at)));
-        incidentBox.appendChild(wrap);
-      });
-    }
+const incidents = state.open_incidents || [];
+$('open-count').textContent = incidents.length + ' open';
+const incidentBox = $('open-incidents');
+incidentBox.replaceChildren();
+if (!incidents.length) {
+incidentBox.appendChild(el('div', 'rd-small border-top py-2', 'No open problems.'));
+} else {
+incidents.forEach((i) => {
+const wrap = el('div', 'border-top py-2');
+wrap.appendChild(el('span', 'pill ' + (SEVERITY_PILL[i.severity] || 'pill-warn'), i.severity_label));
+wrap.appendChild(el('strong', 'ms-1', i.problem));
+wrap.appendChild(el('div', 'rd-small mt-1', i.code + ' · ' + i.status_label + ' · ' + fmtTime(i.detected_at)));
+incidentBox.appendChild(wrap);
+});
+}
 
-    const maintenance = state.maintenance || [];
-    const maintenanceBox = $('maintenance-list');
-    maintenanceBox.replaceChildren();
-    if (!maintenance.length) {
-      maintenanceBox.appendChild(el('div', 'small-muted', 'No maintenance requests yet.'));
-    } else {
-      maintenance.forEach((m) => {
-        const wrap = el('div', 'd-flex justify-content-between gap-2 border-top py-2 small');
-        const left = el('span');
-        left.appendChild(el('strong', null, m.title));
-        left.appendChild(el('span', 'small-muted d-block', fmtTime(m.created_at)));
-        const badgeClass = m.status === 'completed' ? 'success' : m.status === 'pending' ? 'warning text-dark' : m.status === 'rejected' ? 'danger' : 'primary';
-        const badge = el('span', 'badge bg-' + badgeClass + ' align-self-start', m.status_label);
-        wrap.append(left, badge);
-        maintenanceBox.appendChild(wrap);
-      });
-    }
-  }
+const maintenance = state.maintenance || [];
+const maintenanceBox = $('maintenance-list');
+maintenanceBox.replaceChildren();
+if (!maintenance.length) {
+maintenanceBox.appendChild(el('div', 'rd-small', 'No maintenance requests yet.'));
+} else {
+maintenance.forEach((m) => {
+const wrap = el('div', 'd-flex justify-content-between gap-2 border-top py-2 small');
+const left = el('span');
+left.appendChild(el('strong', null, m.title));
+left.appendChild(el('span', 'rd-small d-block', fmtTime(m.created_at)));
+const badgeClass = m.status === 'completed' ? 'success' : m.status === 'pending' ? 'warning text-dark' : m.status === 'rejected' ? 'danger' : 'primary';
+const badge = el('span', 'badge bg-' + badgeClass + ' align-self-start', m.status_label);
+wrap.append(left, badge);
+maintenanceBox.appendChild(wrap);
+});
+}
+}
 
-  let failures = 0;
-  async function refresh() {
-    try {
-      const response = await fetch(STATE_URL, {headers: {Accept: 'application/json'}, cache: 'no-store', credentials: 'same-origin'});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      apply(await response.json());
-      failures = 0;
-      $('live-state').classList.remove('stale');
-      $('live-state-text').textContent = 'Live';
-    } catch (error) {
-      failures += 1;
-      $('live-state').classList.add('stale');
-      $('live-state-text').textContent = failures > 2 ? 'Connection lost, retrying' : 'Reconnecting';
-    }
-  }
-  setInterval(refresh, REFRESH_MS);
+let failures = 0;
+async function refresh() {
+try {
+const response = await fetch(STATE_URL, {headers: {Accept: 'application/json'}, cache: 'no-store', credentials: 'same-origin'});
+if (!response.ok) throw new Error('HTTP ' + response.status);
+apply(await response.json());
+failures = 0;
+$('live-state').classList.remove('stale');
+$('live-state-text').textContent = 'Live';
+} catch (error) {
+failures += 1;
+$('live-state').classList.add('stale');
+$('live-state-text').textContent = failures > 2 ? 'Connection lost, retrying' : 'Reconnecting';
+}
+}
+setInterval(refresh, REFRESH_MS);
 })();
 </script>
 {% endblock %}
