@@ -465,3 +465,33 @@ a { color: var(--primary); }
   .cmd-actions { grid-template-columns: 1fr; }
   .cmd-actions .btn-wide { grid-column: auto; }
 }
+
+/* ---- Dashboard visual pass: bolder stat cards, coloured gauges, accent alerts ---- */
+.dash .admin-dashboard-stats .stat-card { position: relative; overflow: hidden; border: 0; color: #fff;
+  box-shadow: 0 10px 24px rgba(2, 6, 23, .35); min-height: 96px; }
+.dash .admin-dashboard-stats .stat-card::after { content: ''; position: absolute; right: -30px; bottom: -40px;
+  width: 130px; height: 130px; border-radius: 50%; background: rgba(255, 255, 255, .10); pointer-events: none; }
+.dash .admin-dashboard-stats > div:nth-child(1) .stat-card { background: linear-gradient(135deg, #1d4ed8, #2563eb); }
+.dash .admin-dashboard-stats > div:nth-child(2) .stat-card { background: linear-gradient(135deg, #0f766e, #14b8a6); }
+.dash .admin-dashboard-stats > div:nth-child(3) .stat-card { background: linear-gradient(135deg, #15803d, #22c55e); }
+.dash .admin-dashboard-stats > div:nth-child(4) .stat-card { background: linear-gradient(135deg, #a16207, #f59e0b); }
+.dash .admin-dashboard-stats > div:nth-child(5) .stat-card { background: linear-gradient(135deg, #b91c1c, #ef4444); }
+.dash .admin-dashboard-stats > div:nth-child(6) .stat-card { background: linear-gradient(135deg, #475569, #64748b); }
+.dash .admin-dashboard-stats .stat-card .stat-icon { background: rgba(255, 255, 255, .18); color: #fff; }
+.dash .admin-dashboard-stats .stat-value, .dash .admin-dashboard-stats .stat-label { color: #fff; }
+.dash .admin-dashboard-stats .stat-label { opacity: .85; }
+
+.dash .gauge-track { stroke: rgba(148, 163, 184, .18); }
+.dash .gauge-fill { filter: drop-shadow(0 0 6px currentColor); }
+#gauge-temperature { stroke: #f87171; }
+#gauge-humidity { stroke: #38bdf8; }
+#gauge-light { stroke: #facc15; }
+#gauge-noise { stroke: #a78bfa; }
+.dash .gauge-tile { background: linear-gradient(160deg, rgba(30, 41, 59, .6), var(--card) 80%); }
+
+.dash .alert-item, .dash .notice { border-left-width: 4px; }
+
+.dash .cmd-actions .btn { border: 0; color: #fff; font-weight: 600; border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8); box-shadow: 0 8px 18px rgba(2, 6, 23, .3); }
+.dash .cmd-actions .btn i { color: #fff !important; }
+.dash .cmd-actions .btn:hover { filter: brightness(1.08); color: #fff; }
