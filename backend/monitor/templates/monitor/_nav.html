@@ -52,6 +52,13 @@
 {% endif %}
 {% endif %}
 
+{% if user.is_authenticated %}
+<form method="post" action="{% url 'logout' %}" class="sidebar-logout">
+  {% csrf_token %}
+  <button type="submit" class="side-link side-logout"><i class="bi bi-box-arrow-right"></i>Logout</button>
+</form>
+{% endif %}
+
 {% if nav == 'dashboard' %}
 <div class="powered-box">
   <div class="title">Project powered by</div>

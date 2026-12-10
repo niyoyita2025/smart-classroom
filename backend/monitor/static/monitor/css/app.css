@@ -502,3 +502,6 @@ a { color: var(--primary); }
 .room-overview .ro-alert-critical { border-left-color: #ef4444; }
 .room-overview .qa-grid-wide { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 767px) { .room-overview .ro-tiles, .room-overview .qa-grid-wide { grid-template-columns: repeat(2, 1fr); } }
+
+.side-logout { width: 100%; border: 0; background: rgba(220, 38, 38, .18); color: #fecaca !important; text-align: left; }
+.sidebar-logout { margin: 8px 0; }
