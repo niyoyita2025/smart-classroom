@@ -1,0 +1,57 @@
+{% extends 'monitor/base.html' %}
+{% load static %}
+{% block title %}Forms &amp; Logs{% endblock %}
+{% block body_attrs %} data-theme="dark" data-bs-theme="dark" class="command-page"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'monitor/css/dashboards.css' %}">{% endblock %}
+{% block heading %}<i class="bi bi-file-earmark-text-fill text-primary me-2"></i>Forms &amp; Logs{% endblock %}
+{% block subheading %}<div class="page-sub">Manage forms, track submissions and monitor system logs</div>{% endblock %}
+
+{% block content %}
+<div class="dash dp">
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-blue"><div class="cmd-tile-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
+    <div><div class="cmd-tile-label">Total Forms</div><div class="cmd-tile-value">{{ total }}</div><div class="cmd-tile-foot">all submissions</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-green"><div class="cmd-tile-icon"><i class="bi bi-check-circle-fill"></i></div>
+    <div><div class="cmd-tile-label">Successful</div><div class="cmd-tile-value">{{ approved }}</div><div class="cmd-tile-foot">approved / completed</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-orange"><div class="cmd-tile-icon"><i class="bi bi-hourglass-split"></i></div>
+    <div><div class="cmd-tile-label">Pending</div><div class="cmd-tile-value">{{ pending }}</div><div class="cmd-tile-foot">waiting for action</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-purple"><div class="cmd-tile-icon"><i class="bi bi-journal-text"></i></div>
+    <div><div class="cmd-tile-label">Total Logs</div><div class="cmd-tile-value">{{ total_logs }}</div><div class="cmd-tile-foot"><a href="{% url 'history' %}">View all →</a></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-8"><section class="dp-card"><h2><i class="bi bi-bar-chart-fill"></i>Forms Overview (Last 7 Days)</h2>
+    <div class="dp-chart"><canvas data-dp-src="overview-data" data-dp-type="line" aria-label="Forms submitted in the last 7 days"></canvas></div>{{ overview|json_script:"overview-data" }}</section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card"><h2><i class="bi bi-pie-chart-fill"></i>Popular Forms</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap"><div class="dp-donut" style="--g:{{ pop_gradient }}"><div><b>{{ total }}</b><span>Total</span></div></div>
+      <div class="dp-legend">{% for l in pop_legend %}<div><i style="background:{{ l.colour }}"></i>{{ l.label }}<b>{{ l.pct }}%</b></div>{% empty %}<div class="dp-muted">No forms yet.</div>{% endfor %}</div></div></section></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-6"><section class="dp-card"><h2><i class="bi bi-file-earmark-text-fill"></i>Forms Submissions <a class="dp-more" href="{% url 'history' %}">View All →</a></h2>
+    <div class="table-responsive"><table class="dp-table"><thead><tr><th>Form Name</th><th>Submitted By</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody>
+      {% for f in submissions %}<tr><td>{{ f.name }}</td><td>{{ f.by }}</td><td class="text-nowrap">{{ f.local|date:"M d, H:i" }}</td><td><span class="dp-b {{ f.cls }}">{{ f.status }}</span></td><td><a class="dp-view" href="{{ f.url }}">View</a></td></tr>
+      {% empty %}<tr><td colspan="5" class="text-center dp-muted py-4">No forms submitted yet.</td></tr>{% endfor %}</tbody></table></div></section></div>
+  <div class="col-12 col-xl-6"><section class="dp-card"><h2><i class="bi bi-journal-text"></i>System Logs <a class="dp-more" href="{% url 'history' %}">View All →</a></h2>
+    <div class="table-responsive"><table class="dp-table"><thead><tr><th>Event</th><th>User</th><th>Time</th><th>Details</th></tr></thead><tbody>
+      {% for l in logs %}<tr><td>{{ l.event }}</td><td>{{ l.user }}</td><td class="text-nowrap">{{ l.when|date:"M d, H:i" }}</td><td>{{ l.target|truncatechars:30 }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="text-center dp-muted py-4">No log entries yet.</td></tr>{% endfor %}</tbody></table></div></section></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-4"><section class="dp-card"><h2><i class="bi bi-clock-history"></i>Recent Activity</h2>
+    <ul class="dp-list">{% for a in activity %}<li><span class="dp-dot" style="background:{{ a.colour }}"></span><span class="flex-fill">{{ a.text|truncatechars:48 }}</span><small class="dp-muted">{{ a.when|date:"H:i" }}</small></li>
+    {% empty %}<li class="dp-muted">No activity yet.</li>{% endfor %}</ul></section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card"><h2><i class="bi bi-lightning-charge-fill text-warning"></i>Quick Actions</h2>
+    <div class="dp-qa"><a class="q-blue" href="{% url 'measurement_entry' %}"><i class="bi bi-plus-circle-fill"></i>Add Form</a>
+      <a class="q-purple" href="{% url 'history' %}"><i class="bi bi-journal-text"></i>View Logs</a>
+      <a class="q-green" href="{% url 'report_downloads' %}"><i class="bi bi-download"></i>Export Data</a>
+      <a class="q-orange" href="{% url 'reports_detail' %}"><i class="bi bi-bar-chart-fill"></i>Generate Report</a></div></section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card"><h2><i class="bi bi-pie-chart-fill"></i>Form Status</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap"><div class="dp-donut" style="--g:{{ status_gradient }}"><div><b>{{ total }}</b><span>Total</span></div></div>
+      <div class="dp-legend">{% for l in status_legend %}<div><i style="background:{{ l.colour }}"></i>{{ l.label }}<b>{{ l.pct }}%</b></div>{% endfor %}</div></div></section></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'monitor/js/dashboards.js' %}"></script>{% endblock %}
