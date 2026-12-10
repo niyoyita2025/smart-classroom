@@ -1,0 +1,97 @@
+{% extends 'monitor/base.html' %}
+{% load static %}
+{% block title %}AI/ML Analytics{% endblock %}
+{% block body_attrs %} data-theme="dark" data-bs-theme="dark" class="command-page"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'monitor/css/dashboards.css' %}">{% endblock %}
+{% block heading %}<i class="bi bi-cpu-fill text-primary me-2"></i>AI/ML Analytics{% endblock %}
+{% block subheading %}<div class="page-sub">Predictive Insights &amp; Intelligent Monitoring</div>{% endblock %}
+
+{% block content %}
+<div class="dash dp">
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-blue"><div class="cmd-tile-icon"><i class="bi bi-bar-chart-fill"></i></div>
+    <div><div class="cmd-tile-label">Total Predictions</div><div class="cmd-tile-value">{{ predictions }}</div><div class="cmd-tile-foot">readings classified by the model</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-green"><div class="cmd-tile-icon"><i class="bi bi-cpu-fill"></i></div>
+    <div><div class="cmd-tile-label">Accuracy Rate</div><div class="cmd-tile-value">{% if accuracy is not None %}{{ accuracy }}%{% else %}—{% endif %}</div><div class="cmd-tile-foot">on held-out test data</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-purple"><div class="cmd-tile-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+    <div><div class="cmd-tile-label">Potential Risks</div><div class="cmd-tile-value">{{ at_risk }}</div><div class="cmd-tile-foot"><a href="{% url 'alerts' %}">View Details →</a></div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-orange"><div class="cmd-tile-icon"><i class="bi bi-lightbulb-fill"></i></div>
+    <div><div class="cmd-tile-label">AI Insights</div><div class="cmd-tile-value">{{ insight_count }}</div><div class="cmd-tile-foot"><a href="#ai-insights">View Insights →</a></div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-4"><section class="dp-card">
+    <h2><i class="bi bi-cpu"></i>Risk Prediction</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <div class="dp-ring" style="--p:{% if comfort is not None %}{{ comfort }}{% else %}0{% endif %};width:140px;height:140px;flex-basis:140px"><div style="width:106px;height:106px"><b>{% if comfort is not None %}{{ comfort }}%{% else %}—{% endif %}</b><span class="{{ risk_cls }}">{{ risk }}</span></div></div>
+      <div><div class="small text-danger fw-semibold">Prediction Result:</div><div class="fs-5 fw-bold {{ risk_cls }}">{{ result }}</div>
+        <div class="small dp-muted mt-1">Based on the comfort score of the latest reading in each room.</div>
+        <a class="btn btn-sm btn-success mt-2" href="{% url 'reports_detail' %}">View Details →</a></div>
+    </div>
+  </section></div>
+  <div class="col-12 col-lg-5"><section class="dp-card">
+    <h2><i class="bi bi-graph-up-arrow"></i>Environmental Trends (Last 24 Hours)</h2>
+    <div class="dp-chart sm"><canvas data-dp-src="trends-data" data-dp-type="line" aria-label="Temperature, humidity, noise and air quality over 24 hours"></canvas></div>
+    {{ trends|json_script:"trends-data" }}
+  </section></div>
+  <div class="col-12 col-lg-3"><section class="dp-card">
+    <h2><i class="bi bi-shield-fill-check"></i>Room Risk Analysis</h2>
+    {% for r in room_risk %}<div class="dp-hbar"><span>{{ r.name|truncatechars:16 }}</span><span class="track"><i style="width:{{ r.value }}%;background:{{ r.colour }}"></i></span><b>{{ r.value }}%</b></div>
+    {% empty %}<div class="dp-muted py-3 text-center">No readings yet.</div>{% endfor %}
+  </section></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-5"><section class="dp-card">
+    <h2><i class="bi bi-activity"></i>Anomaly Detection</h2>
+    <div class="row g-2 align-items-center">
+      <div class="col-8"><div class="dp-chart sm"><canvas data-dp-src="anomaly-data" data-dp-type="line" aria-label="Comfort score with anomalies highlighted"></canvas></div>{{ anomaly_chart|json_script:"anomaly-data" }}</div>
+      <div class="col-4"><div class="dp-danger"><i class="bi bi-exclamation-triangle-fill fs-3 d-block"></i>{{ anomalies }} Anomal{{ anomalies|pluralize:"y,ies" }} Detected<a class="btn btn-sm btn-danger mt-2" href="{% url 'reports_detail' %}">View Details →</a></div></div>
+    </div>
+  </section></div>
+  <div class="col-12 col-lg-4" id="ai-insights"><section class="dp-card">
+    <h2><i class="bi bi-lightbulb-fill text-warning"></i>AI Insights</h2>
+    <ul class="dp-list">{% for ok, text in insights %}<li><i class="bi {% if ok %}bi-check-circle-fill text-success{% else %}bi-exclamation-circle-fill text-warning{% endif %}"></i>{{ text }}</li>
+    {% empty %}<li class="dp-muted">Insights appear when sensors report data.</li>{% endfor %}</ul>
+  </section></div>
+  <div class="col-12 col-lg-3"><section class="dp-card">
+    <h2><i class="bi bi-bar-chart-fill"></i>Model Performance</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <div class="dp-ring" style="--p:{% if perf.accuracy %}{{ perf.accuracy }}{% else %}0{% endif %}"><div><b>{% if perf.accuracy %}{{ perf.accuracy }}%{% else %}—{% endif %}</b><span>Accuracy</span></div></div>
+      <div class="dp-legend" style="min-width:110px"><div><i style="background:#22c55e"></i>Accuracy<b>{{ perf.accuracy|default:"—" }}%</b></div><div><i style="background:#3b82f6"></i>Precision<b>{{ perf.precision }}%</b></div><div><i style="background:#f59e0b"></i>Recall<b>{{ perf.recall }}%</b></div><div><i style="background:#8b5cf6"></i>F1-Score<b>{{ perf.f1 }}%</b></div></div>
+    </div>
+  </section></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5"><section class="dp-card">
+    <h2><i class="bi bi-clock-history"></i>Predictions &amp; Alerts History</h2>
+    <div class="table-responsive"><table class="dp-table">
+      <thead><tr><th>Date &amp; Time</th><th>Room</th><th>Event</th><th>Result</th><th>Confidence</th></tr></thead>
+      <tbody>{% for h in history %}<tr><td class="text-nowrap">{{ h.when|date:"M d, H:i" }}</td><td>{{ h.room }}</td><td>{{ h.event }}</td><td><span class="dp-b {{ h.cls }}">{{ h.result }}</span></td><td>{% if h.conf is not None %}{{ h.conf }}%{% else %}—{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-center dp-muted py-3">No predictions stored yet.</td></tr>{% endfor %}</tbody></table></div>
+  </section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card">
+    <h2><i class="bi bi-rocket-takeoff-fill text-info"></i>Quick Actions</h2>
+    <div class="dp-qa">
+      <a class="q-purple" href="{% url 'reports' %}"><i class="bi bi-play-fill"></i>Run Analysis (Real-time)</a>
+      <a class="q-green" href="{% url 'report_downloads' %}"><i class="bi bi-download"></i>Download AI Report</a>
+      <a class="q-blue" href="{% url 'reports_detail' %}"><i class="bi bi-bar-chart-fill"></i>View Predictions</a>
+      <a class="q-orange" href="{% url 'thresholds' %}"><i class="bi bi-gear-fill"></i>Configure AI Settings</a>
+    </div>
+  </section></div>
+  <div class="col-12 col-lg-3"><section class="dp-card">
+    <h2><i class="bi bi-cpu-fill"></i>AI Model Status</h2>
+    {% if model_active %}
+      <div class="fs-5 fw-bold text-success"><i class="bi bi-check-circle-fill me-2"></i>Model is Active</div>
+      <div class="small dp-muted mt-2">{{ metrics.algorithm }}</div>
+      {% if trained %}<div class="small dp-muted">Last trained: {{ trained|date:"M d, Y H:i" }}</div>{% endif %}
+      <div class="small dp-muted">Trained on {{ metrics.training_rows }} rows, tested on {{ metrics.test_rows }}.</div>
+    {% else %}<div class="fs-5 fw-bold text-warning"><i class="bi bi-exclamation-circle-fill me-2"></i>No trained model found</div>{% endif %}
+    <a class="btn btn-sm btn-outline-info mt-3" href="{% url 'reports_detail' %}">View Model Details →</a>
+  </section></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'monitor/js/dashboards.js' %}"></script>{% endblock %}
