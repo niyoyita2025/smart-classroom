@@ -21,10 +21,5 @@ services:
         generateValue: true
       - key: SENSOR_API_KEY
         generateValue: true
-      # One-time token for the "Create superuser" page. Copy it from this service's
-      # Environment tab, then sign in after the admin is created. Set EMAIL_HOST and
-      # EMAIL_HOST_USER/PASSWORD here to send password-reset emails (otherwise they go to the logs).
-      - key: SETUP_TOKEN
-        generateValue: true
       - key: DJANGO_ALLOWED_HOSTS
         value: "*"
