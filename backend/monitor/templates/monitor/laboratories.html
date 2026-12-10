@@ -1,67 +1,87 @@
 {% extends 'monitor/base.html' %}
-{% block title %}Laboratories{% endblock %}
-{% block heading %}Laboratories{% endblock %}
-{% block subheading %}<p class="page-sub mb-0">Every registered room, its current condition and its sensor devices.</p>{% endblock %}
+{% block title %}Live Classroom{% endblock %}
+{% block heading %}Live Classroom{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Real-time monitoring of all laboratories</p>{% endblock %}
 
 {% block content %}
+<style>
+.lc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.lc-stat{border-radius:12px;padding:16px 18px;color:#fff;display:flex;align-items:center;gap:14px}
+.lc-stat-num{font-size:1.6rem;font-weight:700;line-height:1}
+.lc-stat-label{font-size:.85rem;opacity:.9}
+.lc-stat i{font-size:1.8rem;opacity:.9}
+.lc-blue{background:linear-gradient(135deg,#1d4ed8,#3b82f6)}
+.lc-green{background:linear-gradient(135deg,#15803d,#22c55e)}
+.lc-amber{background:linear-gradient(135deg,#b45309,#f59e0b)}
+.lc-red{background:linear-gradient(135deg,#b91c1c,#ef4444)}
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.lc-card{background:#0f1b33;color:#e6edf8;border:1px solid #1f2f52;border-radius:14px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.lc-card.is-warning{border-color:#f59e0b}
+.lc-card.is-critical{border-color:#ef4444}
+.lc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px 14px 6px}
+.lc-title{font-weight:600;font-size:1rem}
+.lc-sub{font-size:.78rem;color:#8ea3c7}
+.lc-badge{font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.lc-badge.normal{background:#14532d;color:#86efac}
+.lc-badge.warning{background:#78350f;color:#fcd34d}
+.lc-badge.critical{background:#7f1d1d;color:#fca5a5}
+.lc-badge.off{background:#1e293b;color:#94a3b8}
+.lc-cam{margin:6px 14px;height:150px;border-radius:10px;background:linear-gradient(135deg,#16233f,#0b1426);border:1px dashed #334a78;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#7d93bb;font-size:.85rem;gap:6px}
+.lc-cam i{font-size:1.8rem}
+.lc-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 14px}
+.lc-metric{background:#132445;border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px}
+.lc-metric i{font-size:1.1rem}
+.lc-metric .v{font-weight:600}
+.lc-metric .k{font-size:.72rem;color:#8ea3c7}
+.lc-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px 12px;font-size:.8rem;color:#8ea3c7;border-top:1px solid #1f2f52;margin-top:6px}
+.lc-foot .online{color:#4ade80;font-weight:600}
+.lc-foot .offline{color:#94a3b8}
+.lc-panels{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:16px}
+@media (max-width:991px){.lc-panels{grid-template-columns:1fr}}
+.lc-panel{background:#0f1b33;color:#e6edf8;border:1px solid #1f2f52;border-radius:14px;padding:14px}
+.lc-panel h3{font-size:1rem;font-weight:600;margin:0 0 10px}
+.lc-empty{color:#8ea3c7;font-size:.9rem;padding:24px 0;text-align:center}
+</style>
+
 {% if rows %}
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-blue"><i class="bi bi-building"></i></span><div><div class="stat-value">{{ total_rooms }}</div><div class="stat-label">Total rooms</div></div></div></div>
-  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-green"><i class="bi bi-check-circle"></i></span><div><div class="stat-value">{{ counts.normal }}</div><div class="stat-label">Normal</div></div></div></div>
-  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-amber"><i class="bi bi-exclamation-triangle"></i></span><div><div class="stat-value">{{ counts.warning }}</div><div class="stat-label">Warnings</div></div></div></div>
-  <div class="col-6 col-lg-3"><div class="card stat-card"><span class="stat-icon tone-red"><i class="bi bi-exclamation-octagon"></i></span><div><div class="stat-value">{{ counts.critical }}</div><div class="stat-label">Critical</div></div></div></div>
+<div class="lc-stats">
+<div class="lc-stat lc-blue"><i class="bi bi-building"></i><div><div class="lc-stat-num">{{ total_rooms }}</div><div class="lc-stat-label">Total rooms</div></div></div>
+<div class="lc-stat lc-green"><i class="bi bi-check-circle"></i><div><div class="lc-stat-num">{{ counts.normal }}</div><div class="lc-stat-label">Normal</div></div></div>
+<div class="lc-stat lc-amber"><i class="bi bi-exclamation-triangle"></i><div><div class="lc-stat-num">{{ counts.warning }}</div><div class="lc-stat-label">Warnings</div></div></div>
+<div class="lc-stat lc-red"><i class="bi bi-exclamation-octagon"></i><div><div class="lc-stat-num">{{ counts.critical }}</div><div class="lc-stat-label">Critical</div></div></div>
 </div>
 
-<h2 class="card-title">Laboratory rooms status</h2>
-<div class="row g-3 mb-3">
-  {% for row in rows %}
-  <div class="col-12 col-md-6 col-xl-4">
-    <article class="ref-room ref-room-{{ row.status }}">
-      <span class="ref-room-icon"><i class="bi {% if row.status == 'normal' %}bi-check-lg{% elif row.status == 'warning' %}bi-exclamation-lg{% elif row.status == 'critical' %}bi-exclamation-octagon{% else %}bi-wifi-off{% endif %}"></i></span>
-      <div class="flex-grow-1">
-        <div class="fw-semibold">{{ row.room.name }}</div>
-        <div class="small text-muted">{{ row.room.code }}{% if row.room.building %} · {{ row.room.building }}{% endif %}</div>
-        <span class="pill mt-1 pill-{% if row.status == 'normal' %}ok{% elif row.status == 'warning' %}warn{% elif row.status == 'critical' %}crit{% else %}off{% endif %}">{{ row.status_label }}</span>
-      </div>
-      <a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}?room={{ row.room.code }}">View</a>
-    </article>
-  </div>
-  {% endfor %}
+<div class="lc-grid">
+{% for row in rows %}
+<article class="lc-card is-{{ row.status }}">
+<div class="lc-head">
+<div><div class="lc-title">{{ row.room.name }}</div><div class="lc-sub">{{ row.room.code }}{% if row.room.building %} · {{ row.room.building }}{% endif %}</div></div>
+<span class="lc-badge {% if row.status == 'normal' %}normal{% elif row.status == 'warning' %}warning{% elif row.status == 'critical' %}critical{% else %}off{% endif %}">{{ row.status_label }}</span>
+</div>
+<div class="lc-cam"><i class="bi bi-camera-video-off"></i>Camera not connected yet</div>
+<div class="lc-metrics">
+<div class="lc-metric"><i class="bi bi-thermometer-half text-danger"></i><div><div class="v">{% if row.latest %}{{ row.latest.temperature|floatformat:1 }} °C{% else %}—{% endif %}</div><div class="k">Temperature</div></div></div>
+<div class="lc-metric"><i class="bi bi-droplet-half text-info"></i><div><div class="v">{% if row.latest %}{{ row.latest.humidity|floatformat:0 }} %{% else %}—{% endif %}</div><div class="k">Humidity</div></div></div>
+<div class="lc-metric"><i class="bi bi-brightness-high text-warning"></i><div><div class="v">{% if row.latest %}{{ row.latest.light|floatformat:0 }} lx{% else %}—{% endif %}</div><div class="k">Light</div></div></div>
+<div class="lc-metric"><i class="bi bi-volume-up text-secondary"></i><div><div class="v">{% if row.latest %}{{ row.latest.noise|floatformat:0 }} dB{% else %}—{% endif %}</div><div class="k">Noise</div></div></div>
+</div>
+<div class="lc-foot">
+<span class="{% if row.devices_online %}online{% else %}offline{% endif %}"><i class="bi bi-wifi"></i> {% if row.devices_online %}Online{% else %}Offline{% endif %} · {{ row.devices_online }}/{{ row.devices_total }}</span>
+<span>{% if row.latest %}{{ row.latest.timestamp|date:"H:i" }}{% else %}No data{% endif %}</span>
+<a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}?room={{ row.room.code }}">Monitor</a>
+</div>
+</article>
+{% endfor %}
 </div>
 
-<div class="card p-0">
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead><tr>
-        <th>Laboratory</th><th>Condition</th><th>Open incidents</th><th>Devices online</th>
-        <th>Sensors registered</th><th>Sensor channels</th><th>Responsible person</th><th>Last reading</th><th>Standard</th><th class="text-end">Actions</th>
-      </tr></thead>
-      <tbody>
-      {% for row in rows %}
-        <tr>
-          <td><div class="fw-semibold">{{ row.room.name }}</div><div class="small text-muted">{{ row.room.code }}{% if row.room.building %} · {{ row.room.building }}{% endif %}</div></td>
-          <td><span class="pill pill-{% if row.status == 'normal' %}ok{% elif row.status == 'warning' %}warn{% elif row.status == 'critical' %}crit{% else %}off{% endif %}">{{ row.status_label }}</span></td>
-          <td>{% if row.open_incidents %}<a href="{% url 'incidents' %}?q={{ row.room.code }}&amp;status=open">{{ row.open_incidents }}</a>{% else %}<span class="text-muted">0</span>{% endif %}</td>
-          <td>{{ row.devices_online }} / {{ row.devices_total }}</td>
-          <td>{{ row.sensors_active }} active of {{ row.sensors_total }}</td>
-          <td>{{ row.channels }} / 7</td>
-          <td class="small">{% if row.room.responsible %}{{ row.room.responsible }}{% else %}<span class="text-muted">not assigned</span>{% endif %}</td>
-          <td class="small text-nowrap">{% if row.latest %}{{ row.latest.timestamp|date:"d M H:i" }}{% else %}<span class="text-muted">never</span>{% endif %}</td>
-          <td class="small">{{ row.room.standard|default:"—" }}</td>
-          <td class="text-end text-nowrap">
-            <a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}?room={{ row.room.code }}">Monitor</a>
-            {% if user.is_staff %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'thresholds' %}?room={{ row.room.code }}">Limits</a>{% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+<div class="lc-panels">
+<div class="lc-panel"><h3>Live environmental trends</h3><div class="lc-empty">The trend chart appears here once sensor readings arrive.</div></div>
+<div class="lc-panel"><h3>Incidents</h3><div class="lc-empty">Open incidents are listed on the incidents page.<br><a href="{% url 'incidents' %}" class="btn btn-sm btn-outline-primary mt-2">Open incidents</a></div></div>
 </div>
 {% else %}
 <div class="card p-4 text-center">
-  <h2 class="h5">No laboratories yet</h2>
-  <p class="text-muted mb-0">Add rooms in the admin panel{% if user.is_staff %} (<a href="{% url 'admin:monitor_classroom_add' %}">add a laboratory</a>){% endif %}, or run <code>python manage.py setup_demo</code>.</p>
+<h2 class="h5">No laboratories yet</h2>
+<p class="text-muted mb-0">Add rooms in the admin panel{% if user.is_staff %} (<a href="{% url 'admin:monitor_classroom_add' %}">add a laboratory</a>){% endif %}, or run <code>python manage.py setup_demo</code>.</p>
 </div>
 {% endif %}
 {% endblock %}
