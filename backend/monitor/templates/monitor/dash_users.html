@@ -1,0 +1,72 @@
+{% extends 'monitor/base.html' %}
+{% load static %}
+{% block title %}Users Management{% endblock %}
+{% block body_attrs %} data-theme="dark" data-bs-theme="dark" class="command-page"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'monitor/css/dashboards.css' %}">{% endblock %}
+{% block heading %}<i class="bi bi-people-fill text-primary me-2"></i>Users Management Dashboard{% endblock %}
+{% block subheading %}<div class="page-sub">Manage all system users, roles and permissions</div>{% endblock %}
+
+{% block content %}
+<div class="dash dp">
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-blue"><div class="cmd-tile-icon"><i class="bi bi-people-fill"></i></div>
+    <div><div class="cmd-tile-label">Total Users</div><div class="cmd-tile-value">{{ total }}</div><div class="cmd-tile-foot">registered accounts</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-green"><div class="cmd-tile-icon"><i class="bi bi-person-check-fill"></i></div>
+    <div><div class="cmd-tile-label">Active Users</div><div class="cmd-tile-value">{{ active }}</div><div class="cmd-tile-foot">can sign in</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-red"><div class="cmd-tile-icon"><i class="bi bi-person-x-fill"></i></div>
+    <div><div class="cmd-tile-label">Inactive Users</div><div class="cmd-tile-value">{{ inactive }}</div><div class="cmd-tile-foot">disabled</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="cmd-tile tile-purple"><div class="cmd-tile-icon"><i class="bi bi-wifi"></i></div>
+    <div><div class="cmd-tile-label">Online Now</div><div class="cmd-tile-value">{{ online }}</div><div class="cmd-tile-foot">signed in last 15 min</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-9"><section class="dp-card">
+    <h2><i class="bi bi-people-fill"></i>All Users
+      <span class="dp-search ms-auto"><i class="bi bi-search"></i><input type="search" id="user-search" placeholder="Search users..." aria-label="Search users"></span></h2>
+    <div class="table-responsive"><table class="dp-table" id="user-table">
+      <thead><tr><th>#</th><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr><td>{{ r.n }}</td>
+          <td><span class="d-inline-flex align-items-center gap-2">{% if r.photo %}<img class="dp-avatar" src="{{ r.photo }}" alt="">{% else %}<span class="dp-avatar">{{ r.initials }}</span>{% endif %}{{ r.name }}</span></td>
+          <td>{{ r.user.email|default:"—" }}</td><td><span class="dp-b {{ r.role_cls }}">{{ r.role }}</span></td>
+          <td>{% if r.user.is_active %}<span class="dp-b ok">Active</span>{% else %}<span class="dp-b crit">Inactive</span>{% endif %}</td>
+          <td class="text-nowrap">{% if r.user.last_login %}{{ r.user.last_login|date:"M d, Y H:i" }}{% else %}Never{% endif %}</td>
+          <td class="text-nowrap"><a class="dp-act e" href="{{ r.edit }}" title="Edit"><i class="bi bi-pencil-fill"></i></a> <a class="dp-act v" href="{{ r.edit }}" title="View"><i class="bi bi-eye-fill"></i></a> <a class="dp-act d" href="{{ r.delete }}" title="Delete"><i class="bi bi-trash-fill"></i></a></td></tr>
+      {% empty %}<tr><td colspan="7" class="text-center dp-muted py-4">No users found.</td></tr>{% endfor %}
+      </tbody></table></div>
+    <div class="small dp-muted mt-2">Showing {{ rows|length }} of {{ total }} users.</div>
+  </section></div>
+  <div class="col-12 col-xl-3 d-flex flex-column gap-3">
+    <section class="dp-card"><h2><i class="bi bi-people"></i>Users by Role</h2>
+      <div class="d-flex align-items-center gap-3 flex-wrap"><div class="dp-donut" style="--g:{{ role_gradient }}"><div><b>{{ total }}</b><span>Total</span></div></div>
+        <div class="dp-legend">{% for l in role_legend %}<div><i style="background:{{ l.colour }}"></i>{{ l.label }}<b>{{ l.value }}</b></div>{% endfor %}</div></div></section>
+    <section class="dp-card"><h2><i class="bi bi-activity"></i>Users by Status</h2>
+      <div class="d-flex align-items-center gap-3 flex-wrap"><div class="dp-donut" style="--g:{{ status_gradient }}"><div><b>{{ total }}</b><span>Total</span></div></div>
+        <div class="dp-legend">{% for l in status_legend %}<div><i style="background:{{ l.colour }}"></i>{{ l.label }}<b>{{ l.value }} ({{ l.pct }}%)</b></div>{% endfor %}</div></div></section>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-4"><section class="dp-card"><h2><i class="bi bi-person-plus-fill text-success"></i>Recent Registrations</h2>
+    <ul class="dp-list">{% for u in recent %}<li><span class="dp-avatar">{{ u.name|slice:":2"|upper }}</span><span class="flex-fill">{{ u.name }}<br><small class="dp-muted">{{ u.role }} · {{ u.when|date:"M d, Y" }}</small></span>{% if u.new %}<span class="dp-b ok">New</span>{% endif %}</li>
+    {% empty %}<li class="dp-muted">No users yet.</li>{% endfor %}</ul></section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card"><h2><i class="bi bi-lightning-charge-fill text-warning"></i>Action Buttons</h2>
+    <div class="dp-qa"><a class="q-green" href="{% url 'admin:auth_user_add' %}"><i class="bi bi-person-plus-fill"></i>Add User</a>
+      <a class="q-purple" href="{% url 'admin:auth_group_changelist' %}"><i class="bi bi-shield-lock-fill"></i>Manage Roles</a>
+      <a class="q-orange" href="{% url 'admin:auth_user_changelist' %}"><i class="bi bi-key-fill"></i>Reset Password</a>
+      <a class="q-blue" href="?export=csv"><i class="bi bi-download"></i>Export Users</a></div></section></div>
+  <div class="col-12 col-lg-4"><section class="dp-card"><h2><i class="bi bi-info-circle-fill text-info"></i>Quick Info</h2>
+    <div class="dp-kv"><div><span>Total Users</span><b>{{ total }}</b></div><div><span>Online Now</span><b>{{ online }}</b></div>
+      <div><span>Pending Access Requests</span><b>{{ pending_requests }}</b></div>
+      <div><span>Last Login</span><b>{% if last_login %}{{ last_login|date:"M d, H:i" }}{% else %}—{% endif %}</b></div></div></section></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'monitor/js/dashboards.js' %}"></script>
+<script>
+(function(){var box=document.getElementById('user-search');if(!box)return;
+box.addEventListener('input',function(){var q=box.value.toLowerCase();
+document.querySelectorAll('#user-table tbody tr').forEach(function(tr){tr.style.display=tr.textContent.toLowerCase().indexOf(q)>-1?'':'none';});});})();
+</script>{% endblock %}
