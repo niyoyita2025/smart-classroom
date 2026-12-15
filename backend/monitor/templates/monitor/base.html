@@ -342,7 +342,7 @@
           if (incident.severity === 'critical') highest = 'critical';
           else if (highest !== 'critical') highest = 'warning';
           if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(`${incident.severity.toUpperCase()} · ${incident.room_name}`, {body: incident.problem});
+            new Notification(`${incident.severity.toUpperCase()} · ${incident.room_name}`, {body: incident.problem, requireInteraction: true, silent: false, tag: incident.code});
           }
         }
       });
@@ -464,7 +464,7 @@
     }
   });
   bannerSilence.addEventListener('click', () => document.getElementById('silence-alarm').click());
-  document.addEventListener('pointerdown', async () => { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (!AudioContextClass) return; audio = audio || new AudioContextClass(); if (audio.state === 'suspended') await audio.resume(); soundEnabled = true; updateBannerAlarm(); } catch (error) { soundEnabled = false; } }, {once: true}); setInterval(updateBannerAlarm, 1000);
+  document.addEventListener('pointerdown', async () => { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (!AudioContextClass) return; audio = audio || new AudioContextClass(); if (audio.state === 'suspended') await audio.resume(); soundEnabled = true; updateBannerAlarm(); if ('Notification' in window && Notification.permission === 'default') { Notification.requestPermission().catch(() => {}); } } catch (error) { soundEnabled = false; } }, {once: true}); setInterval(updateBannerAlarm, 1000);
   updateBannerAlarm();
 
   if ('EventSource' in window) {
