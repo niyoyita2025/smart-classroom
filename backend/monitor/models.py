@@ -53,6 +53,10 @@ class Classroom(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     # IoT actuators driven by the ESP32 (relay -> fan, relay -> lights, buzzer)
+    floor = models.CharField(max_length=30, blank=True)
+    location = models.CharField(max_length=120, blank=True)
+    installed_on = models.DateField(null=True, blank=True)
+    technician = models.CharField(max_length=120, blank=True, help_text='Laboratory technician')
     fan_mode = models.CharField(max_length=4, choices=MODES, default='auto')
     lights_mode = models.CharField(max_length=4, choices=MODES, default='auto')
     fan_on = models.BooleanField(default=False, help_text='Last state sent to the device')
@@ -566,6 +570,7 @@ class Sensor(models.Model):
     max_limit = models.FloatField(null=True, blank=True, help_text='Highest value the sensor is specified to measure')
     warning_threshold = models.FloatField(null=True, blank=True, help_text='Sensor reference value for a warning')
     critical_threshold = models.FloatField(null=True, blank=True, help_text='Sensor reference value for a critical alert')
+    calibrated_on = models.DateField(null=True, blank=True, help_text='Date of last calibration')
     calibration_info = models.TextField(blank=True, help_text='Calibration method, reference instrument and dates')
     installed_on = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS, default='active', db_index=True)
