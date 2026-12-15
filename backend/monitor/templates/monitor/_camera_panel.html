@@ -1,0 +1,71 @@
+<section class="card p-3 mb-3" id="dash-camera" aria-label="Classroom camera">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+<h2 class="h6 mb-0"><i class="bi bi-camera-video text-danger me-1"></i>Classroom camera <span class="badge bg-danger ms-1" id="dash-camera-live" hidden>LIVE</span></h2>
+<div class="d-flex gap-2">
+<button type="button" class="btn btn-sm btn-primary" id="dash-camera-start"><i class="bi bi-play-fill me-1"></i>Start camera</button>
+<button type="button" class="btn btn-sm btn-outline-secondary" id="dash-camera-stop" disabled><i class="bi bi-stop-fill me-1"></i>Stop</button>
+</div>
+</div>
+<div class="alert alert-warning small py-2 mb-2" role="note"><i class="bi bi-exclamation-triangle me-1"></i>Recording notice: this camera can show people in the room. Tell everyone who may be seen.</div>
+<div class="position-relative bg-dark rounded" style="aspect-ratio:16/9;max-width:720px">
+<video id="dash-camera-feed" autoplay playsinline muted class="w-100 h-100 rounded" style="object-fit:contain"></video>
+<div id="dash-camera-off" class="position-absolute top-50 start-50 translate-middle small text-white-50">Camera is off</div>
+</div>
+<div class="small text-muted mt-2" id="dash-camera-status" role="status"></div>
+</section>
+<script>
+(() => {
+const startBtn = document.getElementById('dash-camera-start');
+const stopBtn = document.getElementById('dash-camera-stop');
+const video = document.getElementById('dash-camera-feed');
+const live = document.getElementById('dash-camera-live');
+const offLabel = document.getElementById('dash-camera-off');
+const status = document.getElementById('dash-camera-status');
+let stream = null;
+
+function setStatus(text) {
+status.textContent = text;
+}
+
+async function start() {
+stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user'}, audio: false});
+video.srcObject = stream;
+await video.play();
+live.hidden = false;
+offLabel.hidden = true;
+startBtn.disabled = true;
+stopBtn.disabled = false;
+setStatus('Camera is on.');
+}
+
+function stop() {
+if (stream) stream.getTracks().forEach((track) => track.stop());
+stream = null;
+video.srcObject = null;
+live.hidden = true;
+offLabel.hidden = false;
+startBtn.disabled = false;
+stopBtn.disabled = true;
+setStatus('Camera is off.');
+}
+
+function startFromButton() {
+if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+setStatus('This browser cannot open a camera. Use a current browser over HTTPS.');
+return;
+}
+start().catch((error) => setStatus('Could not open the camera: ' + (error.name === 'NotAllowedError' ? 'permission was denied.' : error.message)));
+}
+
+startBtn.addEventListener('click', startFromButton);
+stopBtn.addEventListener('click', stop);
+window.addEventListener('pagehide', stop);
+
+// Start automatically when the dashboard opens. Browsers may refuse without a click, so then the button is used.
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+start().catch(() => setStatus('Press Start camera to turn the camera on. Browsers ask for one click first.'));
+} else {
+setStatus('This browser cannot open a camera.');
+}
+})();
+</script>
