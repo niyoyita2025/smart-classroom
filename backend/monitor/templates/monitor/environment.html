@@ -118,7 +118,7 @@ data: {labels, datasets: [
 options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
 scales: {x: {ticks: {maxTicksLimit: 8}}}, plugins: {legend: {position: 'bottom'}}}
 });
-} catch (e) { console.warn('Trend could not be loaded', e); }
+} catch (e) { console.warn('Trend could not be loaded', e); } setTimeout(function () { location.reload(); }, 30000);
 })();
 </script>
 {% endif %}
