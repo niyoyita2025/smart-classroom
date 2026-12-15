@@ -23,8 +23,8 @@ RESET_CODE_MINUTES = 10
 RESET_MAX_ATTEMPTS = 5
 
 def setup_available():
-"""The superuser page works only while a setup token is configured and no superuser exists yet."""
-return bool(settings.SETUP_TOKEN) and not get_user_model().objects.filter(is_superuser=True).exists()
+    """The superuser page works only while a setup token is configured and no superuser exists yet."""
+    return bool(settings.SETUP_TOKEN) and not get_user_model().objects.filter(is_superuser=True).exists()
 
 class LoginPageView(auth_views.LoginView):
 template_name = 'monitor/login.html'
