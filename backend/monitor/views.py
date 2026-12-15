@@ -609,7 +609,7 @@ def _rooms_sensors_context(classroom):
             chart['humidity'].append(round(reading.humidity, 1))
             chart['light'].append(round(reading.light))
         for sensor in classroom.sensors.select_related('classroom'):
-            sensor_rows.append({'sensor': sensor, 'last': _sensor_last_text(sensor, latest)})
+            sensor_rows.append({'sensor': sensor, 'last': _sensor_last_text(sensor, latest), 'live': latest is not None and _sensor_last_text(sensor, latest) != '—' and (timezone.now() - latest.timestamp).total_seconds() <= settings.DEVICE_OFFLINE_SECONDS})
     return {
         'room_rows': rows, 'room_counts': counts, 'rooms_total': total,
         'sensors_total': sensors_total, 'sensors_active': sensors_active,
