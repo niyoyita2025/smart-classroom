@@ -80,7 +80,7 @@
             <li><a class="dropdown-item" href="{% url 'account_profile' %}"><i class="bi bi-person me-2"></i>My profile</a></li>
             <li><a class="dropdown-item" href="{% url 'account_settings' %}"><i class="bi bi-sliders me-2"></i>My settings</a></li>
             {% if user.is_staff %}
-            <li><a class="dropdown-item" href="{% url 'settings' %}"><i class="bi bi-gear me-2"></i>System settings</a></li>
+            <li><a class="dropdown-item" href="{% url 'camera' %}"><i class="bi bi-camera-video me-2"></i>Camera</a></li><li><a class="dropdown-item" href="{% url 'settings' %}"><i class="bi bi-gear me-2"></i>System settings</a></li>
             <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-shield-lock me-2"></i>Admin panel</a></li>
             <li><hr class="dropdown-divider"></li>
             {% endif %}
