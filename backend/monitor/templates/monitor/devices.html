@@ -102,7 +102,7 @@
       <h2 class="card-title"><i class="bi bi-cpu me-1 text-info"></i>Sensor Details{% if classroom %} <span class="small-muted">· {{ classroom.name }}</span>{% endif %}</h2>
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Sensor ID</th><th>Name</th><th>Type</th><th>Room</th><th>Status</th><th>Last Reading</th></tr></thead>
+          <thead><tr><th>Sensor ID</th><th>Name</th><th>Type</th><th>Room</th><th>Status</th><th>Last Reading</th><th>Actions</th></tr></thead>
           <tbody>
           {% for s in sensor_rows %}
             <tr>
@@ -111,10 +111,10 @@
               <td class="small">{{ s.sensor.get_sensor_type_display|truncatechars:28 }}</td>
               <td>{{ s.sensor.classroom.code }}</td>
               <td>{% if s.sensor.status == 'faulty' %}<span class="pill pill-crit">Faulty</span>{% elif s.live %}<span class="pill pill-ok">Online</span>{% else %}<span class="pill pill-warn">No data</span>{% endif %}</td>
-              <td>{{ s.last }}</td>
+              <td>{{ s.last }}</td><td><a href="/rooms/{{ s.sensor.classroom.code }}/" class="btn btn-sm btn-outline-info" title="View room"><i class="bi bi-eye"></i></a></td>
             </tr>
           {% empty %}
-            <tr><td colspan="6" class="text-center small-muted py-3">No sensors registered for this room yet.</td></tr>
+            <tr><td colspan="7" class="text-center small-muted py-3">No sensors registered for this room yet.</td></tr>
           {% endfor %}
           </tbody>
         </table>
