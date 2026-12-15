@@ -214,7 +214,7 @@
   let alarmFile = null;      // promise for the first loadable <audio> element, or null if none loads
   let alarmElement = null;
   let alarmTimer = null;
-  let alarmWanted = false;
+  let alarmWanted = false; let testSiren = false;
 
   function loadAlarmFile() {
     if (!alarmFile) {
@@ -264,7 +264,7 @@
 
   // Keeps the loop in step with open critical incidents, the sound preference, sound permission and silence.
   function syncCriticalAlarm(wanted) {
-    const shouldPlay = Boolean(wanted && SOUND_PREF && soundEnabled && !silenced);
+    const shouldPlay = Boolean((wanted || testSiren) && SOUND_PREF && soundEnabled && !silenced);
     if (shouldPlay === alarmWanted) return;
     alarmWanted = shouldPlay;
     if (shouldPlay) startAlarmLoop();
@@ -381,7 +381,7 @@
   });
 
   document.getElementById('silence-alarm').addEventListener('click', () => {
-    silenced = true;
+    silenced = true; testSiren = false;
     status.textContent = 'Alarm silenced for this page. Emergency alerts will remain visible.';
     updateBannerAlarm();   // stops the looping alarm now
   });
