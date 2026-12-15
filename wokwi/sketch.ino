@@ -64,7 +64,7 @@ const char* WIFI_PASSWORD = "YOUR-WIFI-PASSWORD";
 
 // Django API address. With ngrok: https://abcd-1234.ngrok-free.app/api/readings/
 // On the same Wi-Fi as your PC:   http://192.168.1.20:8000/api/readings/
-const char* SERVER_URL = "https://upcoming-sixth-operation.ngrok-free.dev/api/readings/";
+const char* SERVER_URL = "https://smart-classroom-r9x9.onrender.com/api/readings/";
 const char* API_KEY    = "classroom-demo-key";   // must match SENSOR_API_KEY in Django
 const char* CLASSROOM  = "NYA-A101";             // classroom code shown on the dashboard
 
