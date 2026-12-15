@@ -110,7 +110,7 @@
               <td>{{ s.sensor.name }}</td>
               <td class="small">{{ s.sensor.get_sensor_type_display|truncatechars:28 }}</td>
               <td>{{ s.sensor.classroom.code }}</td>
-              <td>{% if s.sensor.status == 'active' %}<span class="pill pill-ok">Online</span>{% elif s.sensor.status == 'faulty' %}<span class="pill pill-crit">Faulty</span>{% else %}<span class="pill pill-off">Inactive</span>{% endif %}</td>
+              <td>{% if s.sensor.status == 'faulty' %}<span class="pill pill-crit">Faulty</span>{% elif s.live %}<span class="pill pill-ok">Online</span>{% else %}<span class="pill pill-warn">No data</span>{% endif %}</td>
               <td>{{ s.last }}</td>
             </tr>
           {% empty %}
