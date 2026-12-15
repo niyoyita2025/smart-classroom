@@ -2,23 +2,24 @@
 """Send simulated sensor readings for each classroom to the Smart Classroom dashboard.
 
 Each room gets its own stable "personality" (base temperature, humidity, light,
-noise, air quality) plus a small random walk every cycle, so every room shows
-different numbers on the dashboard.
+noise, air quality, dust, VOC) plus a small random walk every cycle, so every
+room shows different numbers on the dashboard. Each reading also carries
+PM10, occupancy and a device heartbeat (device ID, firmware, uptime).
 
 Usage (run on your own computer):
 
-    export SENSOR_API_KEY="your-key-from-render"          # Linux / macOS
-    set SENSOR_API_KEY=your-key-from-render               # Windows cmd
-    python smart_classroom_simulator.py                   # every room on the site
+export SENSOR_API_KEY="your-key-from-render" # Linux / macOS
+set SENSOR_API_KEY=your-key-from-render # Windows cmd
+python smart_classroom_simulator.py # every room on the site
 
 Every cycle the script asks the site for the current list of rooms, so rooms
 created later are picked up automatically. Room codes can also be given
 explicitly, e.g. python smart_classroom_simulator.py LAB-101 LAB-102.
 
 Options:
-    --url       Site URL (default: https://smart-classroom-r9x9.onrender.com)
-    --interval  Seconds between cycles (default: 30)
-    --once      Send one cycle and exit (useful for testing)
+--url Site URL (default: https://smart-classroom-r9x9.onrender.com)
+--interval Seconds between cycles (default: 30)
+--once Send one cycle and exit (useful for testing)
 
 Only the Python standard library is used, so nothing needs to be installed.
 """
@@ -35,6 +36,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 DEFAULT_URL = "https://smart-classroom-r9x9.onrender.com"
+FIRMWARE = "simulator-2.0"
 
 # (min, max) for the starting value of each room; the walk keeps values in these bounds.
 PROFILE_RANGES = {
@@ -58,6 +60,8 @@ STEP = {
     "voc_index": 6.0,
 }
 
+START_TIME = time.time()
+
 
 def make_profile(room_code: str) -> dict:
     """Stable starting values for a room, so each room differs from the others."""
@@ -78,16 +82,22 @@ def walk(state: dict) -> dict:
 def build_payload(room_code: str, values: dict) -> dict:
     return {
         "classroom": room_code,
+        "source": "simulator",
         "temperature": round(values["temperature"], 1),
         "humidity": round(values["humidity"], 1),
         "light": round(values["light"]),
         "noise": round(values["noise"], 1),
         "air_quality": round(values["air_quality"]),
         "pm25": round(values["pm25"], 1),
+        "pm10": round(values["pm25"] * 1.6, 1),
         "voc_index": round(values["voc_index"]),
-        "source": "simulator",
         "occupied": random.random() < 0.6,
         "timestamp": datetime.now(timezone.utc).isoformat(),
+        "device": {
+            "id": f"simulator-{socket.gethostname()}",
+            "fw": FIRMWARE,
+            "uptime": int(time.time() - START_TIME),
+        },
     }
 
 
@@ -135,6 +145,17 @@ def post_reading(base_url: str, api_key: str, payload: dict) -> tuple[int, str]:
         return 0, str(error.reason)
 
 
+def describe(payload: dict) -> str:
+    """One readable line per room: every value the reading carries."""
+    return (
+        f"T={payload['temperature']}C H={payload['humidity']}% "
+        f"light={payload['light']} noise={payload['noise']}dB "
+        f"CO2/air={payload['air_quality']} PM2.5={payload['pm25']} PM10={payload['pm10']} "
+        f"VOC={payload['voc_index']} occupied={'yes' if payload['occupied'] else 'no'} "
+        f"uptime={payload['device']['uptime']}s"
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Simulate classroom sensor readings.")
     parser.add_argument("rooms", nargs="*", help="Optional extra room codes, for example LAB-101")
@@ -151,6 +172,7 @@ def main() -> int:
     states = {}
     print(f"Computer name: {socket.gethostname()}")
     print(f"IP address on this network: {local_ip_address()}")
+    print(f"Firmware: {FIRMWARE}")
     print(f"Simulating rooms on {args.url} (refreshing the room list every cycle)")
 
     try:
@@ -166,9 +188,7 @@ def main() -> int:
                 payload = build_payload(room, states[room])
                 status, text = post_reading(args.url, api_key, payload)
                 if status == 201:
-                    print(f"[{room}] sent: T={payload['temperature']}C H={payload['humidity']}% "
-                          f"light={payload['light']} noise={payload['noise']}dB "
-                          f"air={payload['air_quality']}")
+                    print(f"[{room}] sent: {describe(payload)}")
                 else:
                     print(f"[{room}] FAILED ({status}): {text[:200]}")
             if args.once:
