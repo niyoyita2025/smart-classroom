@@ -3,7 +3,7 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 
 from . import auth_views as account_views
-from . import dash_views, views
+from . import camera_views, dash_views, views
 
 
 def home(request):
@@ -57,7 +57,7 @@ path('incidents/', views.incidents_list, name='incidents'),
 path('emergencies/new/', views.emergency_new, name='emergency_new'),
 path('downloads/', dash_views.reports_dashboard, name='report_downloads'),
 path('incidents/<str:code>/', views.incident_detail, name='incident_detail'),
-path('settings/', views.settings_page, name='settings'),
+path('camera/', camera_views.camera_page, name='camera'), path('settings/', views.settings_page, name='settings'),
 path('settings/alarm-sound/', views.alarm_sound, name='alarm_sound'),
 
 path('account/profile/', views.account_profile, name='account_profile'),
