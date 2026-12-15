@@ -2,7 +2,7 @@
 """Forward Arduino Uno sensor lines to the Smart Classroom server.
 
 The Uno sketch in wokwi/arduino/sketch.ino prints one line every 2 seconds:
-    classroom=NYA-A101 temp=24.5 light=512 noise=48.2 co2=820 pm25=12.0 voc=110 occupied=1 fan=0 alarm=0
+    classroom=NYA-A101 temp=25.0 humidity=50.0 light=244 noise=30.0 co2=400 pm25=0.0 voc=0 occupied=0 fan=0 alarm=0
 
 This bridge reads those lines from a serial port and POSTs them to /api/readings/
 with the same X-API-KEY header the ESP32 uses.
@@ -37,7 +37,7 @@ def parse_line(line):
 
 def to_payload(f):
     """Map the Uno's fields to the same JSON names the ESP32 sends."""
-    return {
+    payload = {
         "classroom": f["classroom"],
         "source": "arduino-uno",
         "temperature": float(f["temp"]),
@@ -49,6 +49,9 @@ def to_payload(f):
         "occupied": f.get("occupied", "0").lower() in ("1", "true", "yes"),
         "device": {"id": "arduino-uno", "fw": "uno-sketch"},
     }
+    if "humidity" in f:  # the DHT22 in the newer sketch
+        payload["humidity"] = float(f["humidity"])
+    return payload
 
 
 def main():
