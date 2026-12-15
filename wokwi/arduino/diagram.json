@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "author": "Smart Classroom",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-arduino-uno",
+      "id": "uno",
+      "top": 180,
+      "left": 300,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd1",
+      "top": -40,
+      "left": 250,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir1",
+      "top": 150,
+      "left": -60,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr1",
+      "top": -40,
+      "left": -80,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_noise",
+      "top": -120,
+      "left": -20,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_co2",
+      "top": -120,
+      "left": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_pm25",
+      "top": -120,
+      "left": 200,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_voc",
+      "top": -120,
+      "left": 310,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_temp",
+      "top": -120,
+      "left": 420,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_green",
+      "top": 420,
+      "left": 40,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_red",
+      "top": 420,
+      "left": 110,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_fan",
+      "top": 420,
+      "left": 180,
+      "attrs": {
+        "color": "blue"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_lights",
+      "top": 420,
+      "left": 250,
+      "attrs": {
+        "color": "yellow"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": 330,
+      "left": -120,
+      "attrs": {
+        "volume": "0.1"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "lcd1:VSS",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "lcd1:VDD",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "lcd1:V0",
+      "uno:GND.1",
+      "gray",
+      []
+    ],
+    [
+      "lcd1:RW",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "lcd1:RS",
+      "uno:8",
+      "blue",
+      []
+    ],
+    [
+      "lcd1:E",
+      "uno:9",
+      "green",
+      []
+    ],
+    [
+      "lcd1:D4",
+      "uno:10",
+      "orange",
+      []
+    ],
+    [
+      "lcd1:D5",
+      "uno:11",
+      "orange",
+      []
+    ],
+    [
+      "lcd1:D6",
+      "uno:12",
+      "orange",
+      []
+    ],
+    [
+      "lcd1:D7",
+      "uno:13",
+      "orange",
+      []
+    ],
+    [
+      "lcd1:A",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "lcd1:K",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir1:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "pir1:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir1:OUT",
+      "uno:2",
+      "yellow",
+      []
+    ],
+    [
+      "ldr1:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "ldr1:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldr1:AO",
+      "uno:A0",
+      "blue",
+      []
+    ],
+    [
+      "pot_noise:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "pot_noise:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_noise:SIG",
+      "uno:A1",
+      "blue",
+      []
+    ],
+    [
+      "pot_co2:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "pot_co2:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_co2:SIG",
+      "uno:A2",
+      "blue",
+      []
+    ],
+    [
+      "pot_pm25:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "pot_pm25:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_pm25:SIG",
+      "uno:A3",
+      "blue",
+      []
+    ],
+    [
+      "pot_voc:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "pot_voc:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_voc:SIG",
+      "uno:A4",
+      "blue",
+      []
+    ],
+    [
+      "pot_temp:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "pot_temp:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pot_temp:SIG",
+      "uno:A5",
+      "blue",
+      []
+    ],
+    [
+      "led_green:A",
+      "uno:3",
+      "green",
+      []
+    ],
+    [
+      "led_green:C",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "led_red:A",
+      "uno:4",
+      "red",
+      []
+    ],
+    [
+      "led_red:C",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "led_fan:A",
+      "uno:5",
+      "blue",
+      []
+    ],
+    [
+      "led_fan:C",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "led_lights:A",
+      "uno:6",
+      "yellow",
+      []
+    ],
+    [
+      "led_lights:C",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "bz1:1",
+      "uno:7",
+      "red",
+      []
+    ],
+    [
+      "bz1:2",
+      "uno:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
