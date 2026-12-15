@@ -5,8 +5,16 @@ from django.contrib.auth import views as auth_views
 from . import auth_views as account_views
 from . import dash_views, views
 
+
+def home(request):
+    """Signed-in users get the dashboard; everyone else sees the sign-in form at the home address."""
+    if request.user.is_authenticated:
+        return views.dashboard(request)
+    return account_views.LoginPageView.as_view()(request)
+
+
 urlpatterns = [
-path('', views.dashboard, name='dashboard'),
+path('', home, name='dashboard'),
 path('about/', views.about, name='about'),
 path('login/', account_views.LoginPageView.as_view(), name='login'),
 path('logout/', auth_views.LogoutView.as_view(), name='logout'),
