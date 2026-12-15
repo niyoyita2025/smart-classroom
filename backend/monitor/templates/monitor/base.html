@@ -176,7 +176,7 @@
   const list = document.getElementById('emergency-alerts');
   const roomList = document.getElementById('live-room-conditions');
   const activityList = document.getElementById('live-room-activity');
-  const volume = Math.max(0, Math.min(1, {{ site.volume|default:80 }} / 100));
+  const volume = Math.max(0, Math.min(1, {{ site.volume|default:100 }} / 100));
   const incidents = new Map();
   let audio = null;
   let soundEnabled = false;
@@ -464,7 +464,7 @@
     }
   });
   bannerSilence.addEventListener('click', () => document.getElementById('silence-alarm').click());
-  setInterval(updateBannerAlarm, 1000);
+  document.addEventListener('pointerdown', async () => { try { const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (!AudioContextClass) return; audio = audio || new AudioContextClass(); if (audio.state === 'suspended') await audio.resume(); soundEnabled = true; updateBannerAlarm(); } catch (error) { soundEnabled = false; } }, {once: true}); setInterval(updateBannerAlarm, 1000);
   updateBannerAlarm();
 
   if ('EventSource' in window) {
