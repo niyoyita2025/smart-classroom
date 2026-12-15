@@ -60,13 +60,6 @@
       "attrs": {}
     },
     {
-      "type": "wokwi-potentiometer",
-      "id": "pot_temp",
-      "top": -120,
-      "left": 420,
-      "attrs": {}
-    },
-    {
       "type": "wokwi-led",
       "id": "led_green",
       "top": 420,
@@ -109,6 +102,16 @@
       "left": -120,
       "attrs": {
         "volume": "0.1"
+      }
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "top": 420,
+      "left": -120,
+      "attrs": {
+        "temperature": "25",
+        "humidity": "50"
       }
     }
   ],
@@ -294,24 +297,6 @@
       []
     ],
     [
-      "pot_temp:VCC",
-      "uno:5V",
-      "red",
-      []
-    ],
-    [
-      "pot_temp:GND",
-      "uno:GND.1",
-      "black",
-      []
-    ],
-    [
-      "pot_temp:SIG",
-      "uno:A5",
-      "blue",
-      []
-    ],
-    [
       "led_green:A",
       "uno:3",
       "green",
@@ -369,6 +354,24 @@
       "bz1:2",
       "uno:GND.1",
       "black",
+      []
+    ],
+    [
+      "dht1:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "dht1:GND",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "dht1:SDA",
+      "uno:A5",
+      "blue",
       []
     ]
   ],
