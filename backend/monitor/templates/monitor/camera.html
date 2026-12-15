@@ -1,0 +1,99 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Camera{% endblock %}
+{% block heading %}Camera{% endblock %}
+{% block subheading %}<p class="page-sub mb-0">Live view from the camera of this device. Only administrators can open it.</p>{% endblock %}
+
+{% block content %}
+<section class="card p-3">
+<div class="alert alert-warning small mb-3" role="alert">
+<i class="bi bi-exclamation-triangle me-1"></i>Recording notice: this camera can show people in the room. Tell everyone who may be seen before you open it, and close it when you are finished.
+</div>
+<div class="d-flex flex-wrap gap-2 mb-3">
+<button type="button" class="btn btn-primary" id="camera-open"><i class="bi bi-camera-video me-1"></i>Open camera</button>
+<button type="button" class="btn btn-outline-secondary" id="camera-close" disabled><i class="bi bi-camera-video-off me-1"></i>Close camera</button>
+<select id="camera-device" class="form-select" style="max-width:320px" aria-label="Choose camera" hidden></select>
+</div>
+<div class="position-relative bg-dark rounded" style="aspect-ratio:16/9;max-width:960px">
+<video id="camera-feed" autoplay playsinline muted class="w-100 h-100 rounded" style="object-fit:contain"></video>
+<span id="camera-live" class="badge bg-danger position-absolute top-0 start-0 m-2" hidden>LIVE</span>
+</div>
+<p class="small text-muted mt-2 mb-0" id="camera-status" role="status">Camera is off.</p>
+</section>
+
+<script>
+(() => {
+const openBtn = document.getElementById('camera-open');
+const closeBtn = document.getElementById('camera-close');
+const video = document.getElementById('camera-feed');
+const live = document.getElementById('camera-live');
+const status = document.getElementById('camera-status');
+const picker = document.getElementById('camera-device');
+let stream = null;
+
+function setStatus(text) {
+status.textContent = text;
+}
+
+async function listCameras() {
+const devices = await navigator.mediaDevices.enumerateDevices();
+const cameras = devices.filter((device) => device.kind === 'videoinput');
+picker.replaceChildren();
+cameras.forEach((camera, index) => {
+const option = document.createElement('option');
+option.value = camera.deviceId;
+option.textContent = camera.label || ('Camera ' + (index + 1));
+picker.appendChild(option);
+});
+picker.hidden = cameras.length < 2;
+}
+
+async function start(deviceId) {
+const constraints = {video: deviceId ? {deviceId: {exact: deviceId}} : {facingMode: 'user'}, audio: false};
+stream = await navigator.mediaDevices.getUserMedia(constraints);
+video.srcObject = stream;
+await video.play();
+live.hidden = false;
+openBtn.disabled = true;
+closeBtn.disabled = false;
+const track = stream.getVideoTracks()[0];
+setStatus('Camera is on: ' + (track.label || 'camera') + '.');
+await listCameras();
+}
+
+function stop() {
+if (stream) stream.getTracks().forEach((track) => track.stop());
+stream = null;
+video.srcObject = null;
+live.hidden = true;
+openBtn.disabled = false;
+closeBtn.disabled = true;
+setStatus('Camera is off.');
+}
+
+openBtn.addEventListener('click', async () => {
+if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+setStatus('This browser cannot open a camera. Use a current browser over HTTPS.');
+return;
+}
+try {
+await start(picker.value || null);
+} catch (error) {
+setStatus('Could not open the camera: ' + (error.name === 'NotAllowedError' ? 'permission was denied.' : error.message));
+}
+});
+
+picker.addEventListener('change', async () => {
+if (!stream) return;
+stop();
+try {
+await start(picker.value);
+} catch (error) {
+setStatus('Could not switch camera: ' + error.message);
+}
+});
+
+closeBtn.addEventListener('click', stop);
+window.addEventListener('pagehide', stop);
+})();
+</script>
+{% endblock %}
