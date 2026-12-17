@@ -121,8 +121,7 @@ class IncidentAdmin(admin.ModelAdmin):
                        'expected_min', 'expected_max', 'severity', 'source', 'detected_at', 'last_seen_at',
                        'escalated_at', 'resolved_at', 'resolved_automatically', 'acknowledged_at')
 
-    def has_delete_permission(self, request, obj=None):
-        return False
+    
 
 
 @admin.register(SensorCalibration)
@@ -195,14 +194,6 @@ class DeviceConnectionLogAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
 
 from .models import AccessRequest  # noqa: E402
 
