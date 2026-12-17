@@ -14,6 +14,7 @@ Manual emergencies are raised by staff and closed by staff. Incidents are never 
 """
 from django.utils import timezone
 
+from . import notify
 from .models import DeviceConnectionLog, Device, Incident, SystemSettings
 from .rules import PARAMETER_ORDER, SENSOR_NAMES
 
@@ -70,15 +71,19 @@ def sync(classroom, reading, analysis, limits):
                 detected_at=now,
                 last_seen_at=now,
             )
+            notify.send_incident_email(incident, 'opened')
         else:
             incident.good_streak = 0
             incident.problem = result.message
             incident.actual_value = result.value
             incident.last_seen_at = now
-            if result.status == 'critical' and incident.severity == 'warning':
+            escalated = result.status == 'critical' and incident.severity == 'warning'
+            if escalated:
                 incident.severity = 'critical'
                 incident.escalated_at = now
             incident.save()
+            if escalated:
+                notify.send_incident_email(incident, 'escalated')
         touched.append(incident)
     return touched
 
